@@ -1563,7 +1563,7 @@ def main(run_dir: Path) -> None:
     # LANGCHAIN_MODEL_NAME leaked into every later test and could not be undone
     # by any fixture, which is how seven redaction tests failed locally while
     # CI (with no .env checked out) stayed green.
-    if not os.environ.get("VIBE_TRADING_BACKTEST_SANDBOX"):
+    if not os.environ.get("VIBE_TRADING_BACKTEST_SANDBOX"):  # noqa: env-gate - import-time process flag, read before the config layer exists
         try:
             from dotenv import load_dotenv
 
