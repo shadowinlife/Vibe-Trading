@@ -118,7 +118,7 @@ DIRECT_MODE_GOLDEN = """\
     }
   },
   "plugin": [
-    "oh-my-openagent@5.1.35"
+    "oh-my-openagent@5.1.88"
   ],
   "permission": {
     "vibe-trading_trading_*": "deny",

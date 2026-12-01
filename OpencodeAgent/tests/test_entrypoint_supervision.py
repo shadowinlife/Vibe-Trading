@@ -224,7 +224,7 @@ def test_fallback_config_generator_emits_valid_mcp_json(tmp_path: Path) -> None:
         "TARGET": str(target),
         "CLICKHOUSE_HOST": "ch.test",
         "CLICKHOUSE_LLM_USER": "llm_role",
-        "OMO_VERSION": "5.1.35",
+        "OMO_VERSION": "5.1.88",
     }
     subprocess.run([sys.executable, "-c", script], env=env, check=True)
     config = json.loads(target.read_text(encoding="utf-8"))
@@ -234,7 +234,7 @@ def test_fallback_config_generator_emits_valid_mcp_json(tmp_path: Path) -> None:
     assert server["environment"]["CLICKHOUSE_HOST"] == "ch.test"
     assert server["environment"]["CLICKHOUSE_LLM_USER"] == "llm_role"
     assert server["environment"]["VT_MEMORY_MCP_TOOLS"] == "1"
-    assert config["plugin"] == ["oh-my-openagent@5.1.35"]
+    assert config["plugin"] == ["oh-my-openagent@5.1.88"]
 
 
 def test_dockerfile_ships_the_immutable_renderer_inputs(dockerfile: str) -> None:
