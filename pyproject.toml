@@ -38,6 +38,7 @@ dependencies = [
     "pypdf>=6.21.2",
     "Pillow>=13.0.0",
     "numpy>=1.24.0",
+    "exchange-calendars>=4.13.2,<5",
     "scipy>=1.10.0",
     "bottleneck>=1.3.7",
     "duckdb>=1.2.0",
@@ -116,17 +117,19 @@ py-modules = ["api_server", "mcp_server", "strategy_run_server"]
 
 [tool.setuptools.packages.find]
 where = ["agent"]
-include = ["src*", "backtest*", "cli*", "evals*"]
+include = ["src*", "backtest*", "cli*", "evals*", "vibe_trading*"]
 
 [tool.setuptools.package-data]
+"vibe_trading" = ["py.typed"]
 "src" = [
     "skills/**/*.md",
     "skills/**/*.yaml",
     "skills/**/*.json",
     "skills/**/*.py",
     "providers/*.json",
-    "agent/*.json",
+    "product/*.json",
     "tools/paper_trade/*.json",
+    "data_gateway/*.json",
     "tools/paper_trade/*.md",
     "pixel_agents/*.json",
     "scheduled_research/playbooks/*.md",
@@ -301,6 +304,9 @@ dev = [
     "pytest>=7.0",
     "pytest-cov>=4.0",
     "pytest-socket>=0.7.0",
+    "pytest-xdist>=3.5",
+    "pytest-rerunfailures>=14",
+    "setuptools>=61",
     "ruff>=0.9,<1",
 ]
 

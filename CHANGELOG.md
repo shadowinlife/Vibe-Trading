@@ -21,6 +21,26 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The MetaTrader 5 backtest loader honors a configured `symbol_suffix` when
+  several same-base broker symbols match (Exness `XAUUSDm` and `XAUUSD247m`),
+  picking the exact base-plus-suffix symbol instead of refusing. The sandbox
+  copy of `mt5.json` now carries a validated `symbol_suffix` alongside
+  `terminal_path` and `timeout`; credentials are still never copied. Without
+  a suffix or an exact match, the request is still refused as ambiguous.
+- Memory search uses trigger-safe updates and repairs legacy FTS indexes once
+  on upgrade, preventing stale terms from matching unrelated memories (#2234).
+- Anthropic temperature recovery recognizes the reported field-validation
+  error without treating unrelated extra-input errors as temperature refusals
+  (#2218, #2221); streams are never replayed after emitting output.
+- Signal pairing approvals work for phone/UUID identities without publishing
+  empty denied messages or bypassing disabled-DM and group policies (#2233).
+- Napcat preserves accompanying text when image-size metadata is malformed or
+  overflows, while continuing to enforce the actual download byte limit
+  (#2227, #2230). Mixed-success PDF OCR reports degraded quality (#2228, #2231).
+- AKShare history loaders accept current and legacy A-share, US, HK and FX
+  endpoint names, including the unadjusted A-share companion. Upstream access
+  failures remain visible in public-loader health checks.
+
 - Grounding reads explicit currency and magnitude suffixes in numeric tool
   fields such as `revenue_usd_bn`, preserving valid currency-marked claims
   while checking the referenced field in base units.
@@ -114,6 +134,21 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   `python agent/scripts/verify_backtest_result.py --run-dir <run>` to check the
   contract end to end.
 
+#### Shadow account
+
+- **A shadow report with no journal no longer claims the real account broke
+  even** (#2205). When no journal path was supplied, the file was missing or
+  unreadable, or the journal had no closed roundtrips, the real side was
+  recorded as `0.0` and the delta as the shadow PnL itself: the report
+  printed a caption like "Shadow 12500.00 | Real 0.00" with a positive Delta
+  PnL, which reads as a measured break-even on the real account.
+  `real_total_pnl` is now `None` on those four paths and the delta is
+  computed only when both sides were measured; the HTML and PDF reports say
+  the real side is unknown instead of printing a number, and they omit the
+  zero-valued attribution rows and counterfactual all-clear when the analysis
+  never ran. Cached results produced before the change miss once and re-run,
+  because a stored `0.0` cannot be told apart from a measured one.
+
 ### Added
 
 - **A reviewable strategy library with gated promotion and scheduling**. `code`
@@ -164,9 +199,8 @@ JoinQuant's limit-fill rules; saved accounts still settle daily. Gildata
 financial queries, report-period stock screening and Shannon portfolio
 diagnosis arrive as separate opt-ins for Gildata account holders, Gildata
 quotes are used only when named, and the QVeris integration is removed.
-Argentina (BYMA shares and CEDEARs) joins as a backtest market, `web_search`
-can use Parallel's hosted search, and Codex OAuth lists the models the
-signed-in account offers. Both 0.1.18 regressions are fixed: a retried
+Argentina (BYMA shares and CEDEARs) joins as a backtest market, and Codex OAuth
+lists the models the signed-in account offers. Both 0.1.18 regressions are fixed: a retried
 provider error no longer halts live decisions for the day, and a research
 goal's answer that crosses its token budget is delivered. Most of the rest is
 correctness: formula corrections to GTJA and Qlib alphas, futures contract
@@ -290,14 +324,6 @@ Sources or `VIBE_TRADING_GILDATA_FEATURES`.
   `ar_slippage` are simulation inputs, not official tariffs; all of it is
   labelled in the `ar_data_basis` metric, `artifacts/byma_preparation.json`
   and `artifacts/cash_ledger.csv`.
-
-- **Optional Parallel search in `web_search`** (#2113, thanks @RowanAldean).
-  With `VIBE_TRADING_SEARCH_PARALLEL=1`, `web_search` queries Parallel's
-  anonymous hosted MCP endpoint (free and rate-limited; no account, key or
-  new dependency) after a configured Aliyun IQS and before the ddgs engines
-  and CN fallbacks. Off by default. A Parallel failure falls through to the
-  existing sources and its reason is prefixed to any final error; results are
-  security-scanned and snippets cut to 300 characters.
 
 - **Gildata combined financial queries and search candidates** (#2117, thanks
   @TWJxi and @lishuanghong1989-netizen). The `gildata_fin_query` agent tool
@@ -3878,7 +3904,7 @@ values the backtest itself had written.
   and concurrent cold callers wait for them.
 
 - **An explicit source that must not fall back no longer has its gaps filled**
-  (#1441, thanks @chiww) — `local`, `fmp`, `qveris`, `tickerall`, `nobitex`
+  (#1441, thanks @chiww) — `local`, `fmp`, `qveris`, `nobitex`
   and `wallex` were kept from degrading only when the loader was unavailable
   as a whole. A symbol the named source lacked was still fetched down the
   market's chain, so one run could mix a local snapshot with Tencent bars
@@ -5143,11 +5169,6 @@ Rolls up 272 commits / 74 merged pull requests since 0.1.13.
   missing-symbol and unexpected-symbol drift deterministically. Liquidation-engine
   validation is explicitly left unassessed rather than silently assumed. This is
   the Shadow 1 slice: contracts and fixture-only offline reconciliation.
-- **Novita AI** as a built-in OpenAI-compatible provider (#1059, thanks
-  @jax-novita) — registered in the provider registry with `NOVITA_API_KEY` /
-  `NOVITA_BASE_URL` and wired through capabilities, CLI onboarding,
-  `.env.example` and the README provider list, so it is selectable from the
-  built-in list instead of hand-configured as a custom endpoint.
 - **GitHub Copilot** as a provider through the official `github-copilot-sdk`
   (#990, supersedes #899, thanks @sykuang), with SDK-managed authentication from
   `COPILOT_GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, stored Copilot CLI
@@ -5155,12 +5176,6 @@ Rolls up 272 commits / 74 merged pull requests since 0.1.13.
   reasoning and tool-call handling and Settings/preflight integration. This
   implements the boundary #899 was closed on: no borrowed OAuth client ID and no
   editor-impersonation headers.
-- **tickerall hosted MetaTrader 5 data source** (#968, closes #897, thanks
-  @miguelangelo78) — a broker's MetaTrader 5 candle feed over the hosted
-  TickerAll HTTP API, so forex and metals backtests run on any OS with no local,
-  logged-in MetaTrader 5 terminal. Purely opt-in: `is_available()` is False
-  unless `TICKERALL_API_KEY` and `TICKERALL_ACCOUNT_ID` are set, and the loader
-  never joins an automatic chain.
 - **A drift tolerance band for rebalance mode** — a rebalance that would move
   the book by less than the band is skipped rather than executed for a rounding
   difference.
@@ -5752,8 +5767,8 @@ Rolls up 408 commits / 162 merged pull requests since 0.1.12.
   into one bloc?"). Descriptive risk context, not a trading signal; shares
   `/correlation`'s auth + rate-limit budget. Backed by the **correlation-regime
   skill** (#557, thanks @ebujinovch).
-- **Three new LLM providers** — SiliconFlow CN + Global (#565, thanks @UNHNQ),
-  iFlytek Spark (#537, thanks @FenjuFu), and a **native Anthropic Messages API**
+- **New LLM providers** — SiliconFlow CN + Global (#565, thanks @UNHNQ)
+  and a **native Anthropic Messages API**
   adapter (#695, thanks @jelech; `pip install "vibe-trading-ai[anthropic]"`).
   MiniMax now exposes its regional API endpoints (#731, thanks @octo-patch).
 - **Historical USD-M funding settlements** for Binance perpetuals (#716, thanks

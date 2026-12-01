@@ -178,6 +178,14 @@ _BENIGN_TOKEN_FIELD_KEYS_FOLDED = frozenset(
     _fold_key(k) for k in _BENIGN_TOKEN_FIELD_KEYS
 )
 
+#: Local divergence (mymain F15 pt-v1.x/v2.0): the paper_trade research
+#: simulations echo a caller-supplied ``account_id`` verbatim (R4 contract) —
+#: it is a research label, never a real broker account identifier, and the
+#: independent reconcile matches on it. The MCP middleware opts ONLY these
+#: research tools into ``research_safe`` so the result sink keeps that field;
+#: broker ``trading_*`` PII redaction is unchanged (fail closed everywhere else).
+_RESEARCH_RESULT_SAFE_KEYS_FOLDED = frozenset({_fold_key("account_id")})
+
 
 @lru_cache(maxsize=8)
 def _internal_roots_for_cwd(cwd: str) -> tuple[str, ...]:
@@ -282,7 +290,8 @@ def redact_internal_paths(text: object) -> str:
 
 
 def is_sensitive_arg(
-    name: str, *, sink: str = ARGUMENTS_SINK, value: Any = _VALUE_UNAVAILABLE
+    name: str, *, sink: str = ARGUMENTS_SINK, value: Any = _VALUE_UNAVAILABLE,
+    research_safe: bool = False,
 ) -> bool:
     """Return whether a tool-argument / payload key name should be redacted.
 
@@ -320,6 +329,8 @@ def is_sensitive_arg(
     """
     normalized = name.strip().lower()
     folded = _fold_key(name)
+    if sink == RESULT_SINK and folded == "tokensused":
+        return not (type(value) is int and value >= 0)
     if folded in _BENIGN_TOKEN_FIELD_KEYS_FOLDED:
         if folded == "clobtokenid":
             return not (
@@ -337,7 +348,10 @@ def is_sensitive_arg(
         if folded == "tokenusage" and isinstance(value, dict):
             return False
         return not (value is None or (type(value) is int and value >= 0))
-    if sink == RESULT_SINK and folded in _RESULT_SAFE_KEYS_FOLDED:
+    if sink == RESULT_SINK and (
+        folded in _RESULT_SAFE_KEYS_FOLDED
+        or (research_safe and folded in _RESEARCH_RESULT_SAFE_KEYS_FOLDED)
+    ):
         return False
     if normalized in _SENSITIVE_ARG_KEYS or any(
         marker in normalized for marker in _SENSITIVE_ARG_MARKERS
@@ -351,7 +365,7 @@ def is_sensitive_arg(
     )
 
 
-def redact_payload(obj: Any, *, sink: str = ARGUMENTS_SINK) -> Any:
+def redact_payload(obj: Any, *, sink: str = ARGUMENTS_SINK, research_safe: bool = False) -> Any:
     """Recursively redact sensitive keys in a structured payload.
 
     Walks dicts and lists; any dict value whose key :func:`is_sensitive_arg`
@@ -383,14 +397,14 @@ def redact_payload(obj: Any, *, sink: str = ARGUMENTS_SINK) -> Any:
     if isinstance(obj, dict):
         return {
             key: _REDACTED
-            if is_sensitive_arg(str(key), sink=sink, value=item)
+            if is_sensitive_arg(str(key), sink=sink, value=item, research_safe=research_safe)
             else _redact_token_usage(item, sink=sink)
             if _fold_key(str(key)) == "tokenusage"
-            else redact_payload(item, sink=sink)
+            else redact_payload(item, sink=sink, research_safe=research_safe)
             for key, item in obj.items()
         }
     if isinstance(obj, list):
-        return [redact_payload(item, sink=sink) for item in obj]
+        return [redact_payload(item, sink=sink, research_safe=research_safe) for item in obj]
     if isinstance(obj, str):
         # Both sinks: key-based classification cannot see a credential embedded
         # inside an otherwise-benign value, e.g. a bearer token in a shell
@@ -649,7 +663,7 @@ def redact_text(text: object) -> str:
     return _TEXT_TOKEN_PATTERN.sub(_REDACTED, s)
 
 
-def redact_tool_result(result: object) -> str:
+def redact_tool_result(result: object, *, preserve_format: bool = False, research_safe: bool = False) -> str:
     """Redact one tool result for trace persistence and event previews.
 
     The single choke point for a tool-result string: callers redact once and
@@ -668,6 +682,9 @@ def redact_tool_result(result: object) -> str:
         result: Raw tool result (string, or any object coerced via
             :func:`str`). ``None`` becomes the empty string.
 
+        preserve_format: Retain the exact spelling of an already-safe delivered
+            result for thread replay. Duplicate JSON keys require re-encoding.
+
     Returns:
         The redacted result as a string. JSON input comes back re-serialized
         with ``ensure_ascii=False`` and default separators, so preview
@@ -679,8 +696,19 @@ def redact_tool_result(result: object) -> str:
     text = result if isinstance(result, str) else str(result)
     if not text:
         return text
+    duplicate_keys = False
+
+    def object_from_pairs(pairs):
+        nonlocal duplicate_keys
+        obj = dict(pairs)
+        duplicate_keys |= len(obj) != len(pairs)
+        return obj
+
     try:
-        payload = json.loads(text)
+        payload = json.loads(text, object_pairs_hook=object_from_pairs if preserve_format else None)
     except (TypeError, ValueError):
         return redact_text(text)
-    return json.dumps(redact_payload(payload, sink=RESULT_SINK), ensure_ascii=False)
+    safe = redact_payload(payload, sink=RESULT_SINK, research_safe=research_safe)
+    if preserve_format and not duplicate_keys and safe == payload:
+        return text
+    return json.dumps(safe, ensure_ascii=False)

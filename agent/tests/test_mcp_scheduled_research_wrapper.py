@@ -3,7 +3,7 @@
 Locks the three cross-module contracts the wrapper exists to satisfy:
 
 * the 200-char preview constraint (plan D5 + the IM/Web relay regex
-  ``sessions_routes._SCHEDULED_PROPOSAL_ID_RE``): a propose_* result must
+  ``session_reads._SCHEDULED_PROPOSAL_ID_RE``): a propose_* result must
   carry ``"proposal_id": "srp_..."`` inside its first 200 characters, or the
   confirmation card / IM confirm flow can never see the id;
 * session binding: the proposal binds to the session id the wrapper resolved
@@ -24,7 +24,7 @@ from typing import Any
 import pytest
 
 import mcp_server
-from src.api.sessions_routes import _SCHEDULED_PROPOSAL_ID_RE
+from src.api.session_reads import _SCHEDULED_PROPOSAL_ID_RE
 from src.scheduled_research.proposals import latest_pending_for_session
 from src.tools.scheduled_research_tool import ScheduledResearchTool
 
