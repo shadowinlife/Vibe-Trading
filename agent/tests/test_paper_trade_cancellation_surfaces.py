@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import inspect
 import json
 
 from fastapi import FastAPI, HTTPException
@@ -27,11 +26,30 @@ from tests.test_paper_trade_cancellation import _cancel, _payload
 from tests.test_paper_trade_tool import _mcp_wrapper
 
 
+def _legacy_branch(parameters):
+    """Select the legacy single-market branch of the published oneOf schema.
+
+    mymain divergence (F15): the local pt-v2.0 stack publishes one
+    discriminated ``oneOf`` (legacy ``mode=single`` + portfolio
+    ``mode=portfolio``) as the single schema source for both the Agent tool
+    and the schema-mirrored MCP registration, so the pt-v1.4 cancellation
+    fields are advertised in the legacy branch, not at the schema root.
+    """
+    return next(
+        branch
+        for branch in parameters["oneOf"]
+        if branch["properties"]["mode"]["const"] == "single"
+    )
+
+
 def test_agent_schema_advertises_the_optional_schedule_and_order_id():
+    # mymain divergence (F15): navigate the oneOf legacy branch; upstream
+    # pins a flat inline schema with top-level "properties".
     parameters = tool_module.PaperTradeStepTool.parameters
-    properties = parameters["properties"]
+    legacy = _legacy_branch(parameters)
+    properties = legacy["properties"]
     assert "cancel_schedule" in properties
-    assert "cancel_schedule" not in parameters["required"]
+    assert "cancel_schedule" not in legacy["required"]
     assert properties["cancel_schedule"]["type"] == ["array", "null"]
     assert set(properties["cancel_schedule"]["items"]["required"]) == {"order_id", "at"}
     assert "order_id" in properties["orders"]["items"]["properties"]
@@ -40,9 +58,12 @@ def test_agent_schema_advertises_the_optional_schedule_and_order_id():
 def test_registered_mcp_schema_advertises_an_optional_cancel_schedule():
     server, _ = _mcp_wrapper()
     registered = asyncio.run(server.mcp.get_tool("paper_trade_step"))
+    # mymain divergence (F15): the registered inputSchema mirrors the same
+    # oneOf document, so the optional schedule lives in the legacy branch.
     parameters = registered.to_mcp_tool().inputSchema
-    assert "cancel_schedule" in parameters["properties"]
-    assert "cancel_schedule" not in parameters["required"]
+    legacy = _legacy_branch(parameters)
+    assert "cancel_schedule" in legacy["properties"]
+    assert "cancel_schedule" not in legacy["required"]
 
 
 def _offline_step(monkeypatch):
@@ -64,8 +85,14 @@ def _offline_step(monkeypatch):
 
 
 def test_mcp_callback_runs_the_same_offline_matcher(monkeypatch):
-    _, wrapper = _mcp_wrapper()
-    assert "cancel_schedule" in inspect.signature(wrapper).parameters
+    server, wrapper = _mcp_wrapper()
+    # mymain divergence (F15): the MCP wrapper is intentionally **kwargs
+    # (schema-mirrored registration), so the optional schedule is pinned on
+    # the published inputSchema's legacy branch instead of the signature.
+    registered = asyncio.run(server.mcp.get_tool("paper_trade_step"))
+    legacy = _legacy_branch(registered.to_mcp_tool().inputSchema)
+    assert "cancel_schedule" in legacy["properties"]
+    assert "cancel_schedule" not in legacy["required"]
     injected = _offline_step(monkeypatch)
     payload = _payload(cancel_schedule=[_cancel()])
     document = wrapper(**payload)
@@ -76,8 +103,14 @@ def test_mcp_callback_runs_the_same_offline_matcher(monkeypatch):
 
 
 def test_mcp_omits_null_schedule_but_preserves_an_explicit_empty_array(monkeypatch):
-    _, wrapper = _mcp_wrapper()
-    assert "cancel_schedule" in inspect.signature(wrapper).parameters
+    server, wrapper = _mcp_wrapper()
+    # mymain divergence (F15): schema-mirrored **kwargs wrapper; the optional
+    # schedule is advertised by the published inputSchema's legacy branch,
+    # while null-vs-empty handling stays a behavioral pin below.
+    registered = asyncio.run(server.mcp.get_tool("paper_trade_step"))
+    legacy = _legacy_branch(registered.to_mcp_tool().inputSchema)
+    assert "cancel_schedule" in legacy["properties"]
+    assert "cancel_schedule" not in legacy["required"]
     observed = []
     monkeypatch.setattr(
         tool_module,

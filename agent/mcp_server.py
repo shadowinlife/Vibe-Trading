@@ -1279,12 +1279,18 @@ def _paper_trade_declares_container(schema: dict[str, Any], prop_schema: Any) ->
     node = _paper_trade_resolve_ref(schema, prop_schema)
     if not isinstance(node, dict):
         return False
-    types = {node.get("type")}
+    raw_types = [node.get("type")]
     for keyword in ("anyOf", "oneOf"):
         for variant in node.get(keyword) or ():
             resolved = _paper_trade_resolve_ref(schema, variant)
             if isinstance(resolved, dict):
-                types.add(resolved.get("type"))
+                raw_types.append(resolved.get("type"))
+    types: set[Any] = set()
+    for declared_type in raw_types:
+        if isinstance(declared_type, list):
+            types.update(declared_type)
+        elif declared_type is not None:
+            types.add(declared_type)
     if "properties" in node or "additionalProperties" in node:
         types.add("object")
     if "items" in node:
