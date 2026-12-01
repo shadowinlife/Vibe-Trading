@@ -236,7 +236,7 @@ VT_MEMORY_MCP_TOOLS=1 python -c "import asyncio, mcp_server; print(len(asyncio.r
 - **运行时升级**：opencode **1.19.6**（1.19.* 最新，2026-11-17 发布）、OMO **5.1.88**（npm latest）。pin 在 `Dockerfile.base`、`Dockerfile` 版本门禁 + `OMO_VERSION` ARG、`opencode.json.tmpl`、`tui.json`、entrypoint fallbacks、`config/package.json` 逐字一致；config-render + entrypoint-supervision pin 测试同步（**72 passed**）。
 - **Code Mode 核查**：opencode 1.19.6（v1 线）**无 Code Mode**，`full_codemode` / `codemode_agents` 为 opencode v2 专属。用户澄清「code model 能力」指 code/build agent 的模型配置可用性（tool_call/reasoning 开启、build agent 最大推理），已核实存在，无需 v2。
 - **OMO 兼容核查**：5.1.35→5.1.88 无破坏性配置变更（`reasoningEffort` / `thinking` 已弃用但仍被接受；schema 仅新增可选 `models_distribution`）。历史 5.1.40 首次 `/config` 挂起是项目作用域插件安装问题，不是 5.1.40 缺陷。
-- **边界**：镜像启动门禁、镜像 tag/digest 与 IMAGE-MANUAL 更新待门禁后由交付记录补记（本条不写镜像事实）。
+- **镜像交付**：`opencode-serve:v3.22.0-upstream-align-20261201`（linux/amd64），双仓同 digest `sha256:2fdbf35fe149000b28ec1a6c461f0c994a04bbe53d5d967f4a9781fed517d116`（image ID `sha256:7afbf9a25a62…`；主仓 huhehaote `gm_1`、副本 hangzhou `jiefengnewsv2`）。`check_startup_readiness.sh`（OFFLINE=1、预算 300s）PASS：listening 6.0s、`/config` 200 24.8s、VT MCP 28.0s、entry `/health` 200 32.2s。预烘核实：`@opencode-ai/plugin` 三目录、OMO 5.1.88 双 scope、native `omo.jsonc` 24 条目（修复 5.1.88 迁移丢配置）、SKILLS 18 条目、AGENTS 420 行。详见 IMAGE-MANUAL §12.1。
 
 ### 2026-11-20 swarm LLM 凭据桥 + 缺失 key fail-fast（v3.20.1，review→merge→tag→镜像全链路）
 

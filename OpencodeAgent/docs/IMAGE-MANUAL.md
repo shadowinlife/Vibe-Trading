@@ -723,19 +723,19 @@ VT_SOURCE=vendor/Vibe-Trading ./build.sh --app --tag v3.2.0-mymain
 
 构建默认无 hardcode 兜底 registry；下表是已交付产物的实际地址，命令示例中的 tag 按当前交付替换。
 
-当前交付（2026-11-02）：
+当前交付（2026-12-01）：
 
 | 项 | 值 |
 |------|------|
-| Tag | `v3.17.0-upstream-align-20261102`（linux/amd64，4.33GB） |
-| 源码 | `mymain` HEAD `b504f292`（上游 `78fab6b3` 对齐 merge `86996c83` 之后） |
-| 主仓 | `registry.cn-huhehaote.aliyuncs.com/gm_1/opencode:v3.17.0-upstream-align-20261102` |
-| 副本 | `registry.cn-hangzhou.aliyuncs.com/jiefengnewsv2/opencode:v3.17.0-upstream-align-20261102` |
-| Digest | 双仓同 digest `sha256:9c40a61f32484fab1e5644697ef3b6d76e36300c55d86b06aaba35bf2b0358f9`（image ID `sha256:f19e7cab…`） |
-| 血统 | 3 个关键文件与 HEAD 逐字节一致：`agent/src/api/strategy_surfaces.py`（`4fd8e32b…`）、`OpencodeAgent/AGENTS.md`（`d5f4010c…`）、`config/oh-my-openagent.json`（`8eb16910…`） |
-| 预烘 / 预加载 | `@opencode-ai/plugin` 双目录（`~/.config/opencode` 与 `~/.opencode`）、`oh-my-openagent@5.1.35` 缓存、`models.json` 5.96MB / 235 providers 均在位；`OPENCODE_DISABLE_MODELS_FETCH=1` |
-| 启动就绪 | `check_startup_readiness.sh`（`OFFLINE=1`、预算 300s）PASS：listening 6.6s、`/config` 200 24.9s、MCP 29.3s、entry listening 32.6s、entry `/health` 200 35.1s |
-| OMO | 24/24 条目为 `alibaba-cn/deepseek-v4.1-flash-1017`（14 agents + 10 categories） |
+| Tag | `v3.22.0-upstream-align-20261201`（linux/amd64） |
+| 源码 | `mymain` `225ece3b7`（上游 `3198a8a8b` 对齐 merge `47fcf6f64` + env-gate `0391637c7` + pt-v1.4 surface 适配 `225ece3b7`）+ feat 升级（opencode 1.19.6 / OMO 5.1.88 + native omo.jsonc） |
+| 主仓 | `registry.cn-huhehaote.aliyuncs.com/gm_1/opencode:v3.22.0-upstream-align-20261201` |
+| 副本 | `registry.cn-hangzhou.aliyuncs.com/jiefengnewsv2/opencode:v3.22.0-upstream-align-20261201` |
+| Digest | 双仓同 digest `sha256:2fdbf35fe149000b28ec1a6c461f0c994a04bbe53d5d967f4a9781fed517d116`（image ID `sha256:7afbf9a25a62…`） |
+| 运行时 | opencode **1.19.6**（1.19.* 最新）+ OMO **5.1.88**（npm latest）；1.19.6 无 Code Mode（v2 专属），code/build agent 模型配置可用性已核实 |
+| 预烘 / 预加载 | `@opencode-ai/plugin` 三目录（`~/.config/opencode`、`~/.opencode`、`/workspace/.opencode`）、`oh-my-openagent@5.1.88` 双 scope 缓存、native `omo.jsonc`（24 条目，迁移 no-clobber 保留）、SKILLS 18 条目（17 skills + `_lib`，`~/.config/opencode/skills/`）、`AGENTS.md` 420 行、`models.json` 在位；`OPENCODE_DISABLE_MODELS_FETCH=1` |
+| 启动就绪 | `check_startup_readiness.sh`（`OFFLINE=1`、预算 300s）PASS：listening 6.0s、`/config` 200 24.8s、MCP 28.0s、entry listening 30.3s、entry `/health` 200 32.2s |
+| OMO | 24/24 条目为 `alibaba-cn/deepseek-v4.1-flash-1017`（14 agents + 10 categories）；oracle/sisyphus variant=max、librarian variant=high；native omo.jsonc 修复 5.1.88 迁移丢配置（legacy 导入写空 omo.jsonc） |
 
 ### 12.2 推送镜像
 
