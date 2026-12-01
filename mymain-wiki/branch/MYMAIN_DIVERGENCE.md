@@ -127,7 +127,7 @@ python tools/ci_semantic_layer_gate.py
 # 2026-10-29 子集：loader / market_data 92 passed / 3 skipped（全量 CH 10 文件套件本轮未重跑）
 # 2026-10-30 全量 CH 套件（含新增 connector health）：166 passed / 11 skipped
 
-# paper_trade 套件（F15 pt-v2.0 + 上游 pt-v1.x）——基线 1267 passed / 8 skipped（2026-11-19 合并后实测；3 个上游旧计数 pin 83 随并集合并更新为 95 后复跑绿，reconcile 47 / golden+determinism+purity 31 子集全绿）；2026-12-01 对齐后全量待补测（本轮 F15 portfolio MCP 18 passed）
+# paper_trade 套件（F15 pt-v2.0 + 上游 pt-v1.x）——基线 1341 passed / 8 skipped（2026-12-01 对齐后实测，CLICKHOUSE_HOST 离线避免生产 CH 不可达的 30s 网络超时；上一轮 1267/8 为 2026-11-19 口径）；5 个上游 pt-v1.4 surface 测试按 F15 oneOf schema-mirrored 机制分歧适配 + wrapper 列表型 JSON Schema type 修复（225ece3b7）
 python -m pytest agent/tests/ -k paper_trade -q
 
 # README/SKILL.md 计数门禁——基线 122 passed（2026-12-01 实测持平；上游已把能力清单拆入 `guides/{capabilities,mcp,cli-and-api}.md`，pin 测试读取 README + guides 合并文本；七份 README + manifest 全套 pin，含 quantlib badge 函数/模块数双锚定）
@@ -232,11 +232,11 @@ VT_MEMORY_MCP_TOOLS=1 python -c "import asyncio, mcp_server; print(len(asyncio.r
 - **本地增量保留**：F1-F4 记忆、F5 CH-first 链 + L1 来源完整性、F7 OpencodeAgent、F9-F12 策略库/调度/RM 工具、F13 证据 skills、F14 执行控制、F15 pt-v2.0 组合栈。
 - **合并适配 4 处**：(a) `tool_portfolio._LEGACY_PROPERTIES` 的 paper_trade legacy published schema 同步上游 pt-v1.4（`cancel_schedule`、`orders[].order_id`、interval 描述）；(b) redaction 增 `research_safe` 豁免，paper_trade 研究账户 `account_id` 原样回显（R4 契约），broker `trading_*` PII 脱敏不变（上游把 `redact_tool_result` 改为 JSON-aware 后过度脱敏研究账户 ID）；(c) scheduled_research wrapper 测试 import 跟随上游 `session_reads` 重构（`sessions_routes.py` 947→48 行，SSE helpers 移至 `session_reads.py`）；(d) runner sandbox 开关与 RM owner-binding 路径两处进程级 env 读取加 env-gate noqa 标记。
 - **计数（2026-12-01 运行时实测）**：MCP **OFF=98 / ON=103**（上游基数 86 + 12 本地工具；旧口径 95/100）、bundled skills **93**（旧 90）、keyless agent tools **135**（旧 130）、brokers **20**（旧 19）、sources **29** 不变（clickhouse-led）。
-- **验证基线**（conda `legonanobot`，macOS arm64 / Python 3.12）：memory **366 passed / 3 skipped**（旧 353/3）、ClickHouse **168 passed / 11 skipped**（旧 166/11）、CH schema 门禁 **53 passed / 1 skipped + exit 0**、语义层门禁 **6 passed / 0 violations + exit 0**、README/SKILL pin **122 passed**、F15 portfolio MCP **18 passed**、redaction 套件 **635 passed**、scheduled_research wrapper **8 passed**、env-var AST 门禁 **exit 0**（1 条上游 WARN：`settings.py` 的 `os.environ.pop`）。paper_trade 全量套件结果待补记。
+- **验证基线**（conda `legonanobot`，macOS arm64 / Python 3.12）：memory **366 passed / 3 skipped**（旧 353/3）、ClickHouse **168 passed / 11 skipped**（旧 166/11）、CH schema 门禁 **53 passed / 1 skipped + exit 0**、语义层门禁 **6 passed / 0 violations + exit 0**、README/SKILL pin **122 passed**、F15 portfolio MCP **18 passed**、redaction 套件 **635 passed**、scheduled_research wrapper **8 passed**、env-var AST 门禁 **exit 0**（1 条上游 WARN：`settings.py` 的 `os.environ.pop`）。paper_trade 全量 **1341 passed / 8 skipped**（CLICKHOUSE_HOST 离线；上游 pt-v1.4 surface 测试按 F15 oneOf 分歧适配 + wrapper 列表型 type 修复，`225ece3b7`）。
 - **运行时升级**：opencode **1.19.6**（1.19.* 最新，2026-11-17 发布）、OMO **5.1.88**（npm latest）。pin 在 `Dockerfile.base`、`Dockerfile` 版本门禁 + `OMO_VERSION` ARG、`opencode.json.tmpl`、`tui.json`、entrypoint fallbacks、`config/package.json` 逐字一致；config-render + entrypoint-supervision pin 测试同步（**72 passed**）。
 - **Code Mode 核查**：opencode 1.19.6（v1 线）**无 Code Mode**，`full_codemode` / `codemode_agents` 为 opencode v2 专属。用户澄清「code model 能力」指 code/build agent 的模型配置可用性（tool_call/reasoning 开启、build agent 最大推理），已核实存在，无需 v2。
 - **OMO 兼容核查**：5.1.35→5.1.88 无破坏性配置变更（`reasoningEffort` / `thinking` 已弃用但仍被接受；schema 仅新增可选 `models_distribution`）。历史 5.1.40 首次 `/config` 挂起是项目作用域插件安装问题，不是 5.1.40 缺陷。
-- **边界**：镜像启动门禁、镜像 tag/digest 与 IMAGE-MANUAL 更新待门禁后由交付记录补记（本条不写镜像事实）；paper_trade 全量套件待补记。
+- **边界**：镜像启动门禁、镜像 tag/digest 与 IMAGE-MANUAL 更新待门禁后由交付记录补记（本条不写镜像事实）。
 
 ### 2026-11-20 swarm LLM 凭据桥 + 缺失 key fail-fast（v3.20.1，review→merge→tag→镜像全链路）
 

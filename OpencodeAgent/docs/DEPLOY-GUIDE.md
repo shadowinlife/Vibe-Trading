@@ -70,7 +70,7 @@ fork 仓库为 public，HTTPS 匿名 clone 即可，无需在目标机配置 git
 ## 4. opencode 与 oh-my-openagent
 
 ```bash
-npm install -g opencode-ai@1.19.3     # 当前部署版本
+npm install -g opencode-ai@1.19.6     # 当前部署版本
 ```
 
 - OMO 以 opencode 插件形式装载：opencode.json 中 `"plugin": ["oh-my-openagent@<pinned>"]`。opencode ≥1.18 首次加载时经 npm 安装到 `~/.cache/opencode/packages/<spec>/`（spec 逐字为目录名；`node_modules/<name>` 存在即零网络短路加载）。裸机部署建议 pin 版本并预装该缓存目录；docker 镜像（v3.2.0+）已在构建期预烘焙，启动零下载。
