@@ -85,7 +85,7 @@ def _read_binding(path: Path) -> _OwnerBinding:
 
 
 def _configured_binding() -> _OwnerBinding:
-    configured_path = os.environ.get(BINDING_FILE_ENV)
+    configured_path = os.environ.get(BINDING_FILE_ENV)  # noqa: env-gate - RM service binding-file path, read outside the user config layer
     if configured_path is None or not configured_path.strip():
         raise OwnerBindingError()
     return _read_binding(Path(configured_path.strip()))

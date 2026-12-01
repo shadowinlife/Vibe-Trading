@@ -11,8 +11,8 @@ USER root
 
 # The base image owns the opencode binary. Keep the image on the same v1 max
 # version as the local harness; rebuild Dockerfile.base when this pin moves.
-RUN test "$(opencode --version)" = "1.19.3" || { \
-        echo "ERROR: base image must ship opencode-ai@1.19.3; rebuild --base"; \
+RUN test "$(opencode --version)" = "1.19.6" || { \
+        echo "ERROR: base image must ship opencode-ai@1.19.6; rebuild --base"; \
         exit 1; \
     }
 
@@ -57,7 +57,7 @@ RUN (pip install --no-cache-dir "oss2>=2.18" || \
 # produces an identical cache layout. <spec> MUST match the plugin entry
 # rendered from config/opencode.json.tmpl VERBATIM (directory name = spec).
 # Upgrade SOP: bump OMO_VERSION here AND in opencode.json.tmpl, then rebuild.
-ARG OMO_VERSION=5.1.35
+ARG OMO_VERSION=5.1.88
 RUN mkdir -p "/home/opencode/.cache/opencode/packages/oh-my-openagent@${OMO_VERSION}" && \
     cd "/home/opencode/.cache/opencode/packages/oh-my-openagent@${OMO_VERSION}" && \
     printf '{\n  "dependencies": {\n    "oh-my-openagent": "%s"\n  }\n}\n' "${OMO_VERSION}" > package.json && \
@@ -176,6 +176,14 @@ RUN set -eux; \
     printf 'node_modules\npackage.json\npackage-lock.json\nbun.lock\n.gitignore\n' > /workspace/.opencode/.gitignore; \
     rm -rf /tmp/npm-cache-project; \
     chown -R opencode:opencode /workspace/.opencode
+
+# Native OMO config materialized ahead of the OMO 5.x legacy-config migration:
+# the migration is no-clobber when omo.jsonc already exists, whereas importing
+# the legacy oh-my-openagent.json wrote an empty omo.jsonc and dropped the
+# agent/category model routing (observed on 5.1.88). Keep in sync with
+# config/oh-my-openagent.json. Placed after the pre-bake so it does not
+# invalidate the expensive plugin-cache layer.
+COPY --chown=opencode:opencode config/omo.jsonc /workspace/.omo/omo.jsonc
 
 ENV LANGCHAIN_PROVIDER=dashscope \
     LANGCHAIN_MODEL_NAME=qwen3.8-max \

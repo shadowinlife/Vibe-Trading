@@ -509,6 +509,37 @@ def _execute_step(
             raw_payload,
         ), None
 
+    if request.uses_v1_4 and orders_at_end:
+        return (
+            _error_document(
+                "INVALID_REQUEST",
+                request.account_id,
+                request.market,
+                request.from_date,
+                request.to_date,
+                "caller cancellation is supported only by the stateless paper step, not saved accounts",
+                raw_payload,
+            ),
+            None,
+        )
+    from .cancellation import validate_request
+
+    try:
+        validate_request(request)
+    except ValueError as exc:
+        return (
+            _error_document(
+                "INVALID_REQUEST",
+                request.account_id,
+                request.market,
+                request.from_date,
+                request.to_date,
+                str(exc),
+                raw_payload,
+            ),
+            None,
+        )
+
     # 3. Market data over the frozen window (universe = positions ∪ orders;
     #    strategy_path mode ALSO unions the strategy file's declared UNIVERSE
     #    literal — a cash-only account carries no position symbols and there

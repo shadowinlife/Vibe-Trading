@@ -193,9 +193,12 @@ def test_empty_string_resets_to_default(
         "tushare,clickhouse,tencent,eastmoney,baostock,akshare,local",
     )
     refresh_source_order_overrides()
+    # mymain divergence (F5): the local clickhouse-led permutation stays
+    # tushare-first; upstream's pre-Yahoo migration inserts yahoo before
+    # local without discarding the local relative priorities.
     assert registry.FALLBACK_CHAINS["a_share"] == [
         "tushare", "clickhouse", "tencent", "eastmoney",
-        "baostock", "akshare", "local",
+        "baostock", "akshare", "yahoo", "local",
     ]
 
     monkeypatch.setenv("MARKET_DATA_ORDER_A_SHARE", "")

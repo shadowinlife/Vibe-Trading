@@ -248,7 +248,7 @@ EOFPY
 # the whole finance tool surface while still looking healthy.
 write_fallback_config() {
     TARGET="$TARGET" \
-    OMO_VERSION="${OMO_VERSION:-5.1.35}" \
+    OMO_VERSION="${OMO_VERSION:-5.1.88}" \
     CLICKHOUSE_HOST="${CLICKHOUSE_HOST:-}" \
     CLICKHOUSE_PORT="${CLICKHOUSE_PORT:-8123}" \
     CLICKHOUSE_USER="${CLICKHOUSE_USER:-default}" \
@@ -301,7 +301,7 @@ config = {
             },
         }
     },
-    "plugin": [f"oh-my-openagent@{env('OMO_VERSION', '5.1.35')}"],
+    "plugin": [f"oh-my-openagent@{env('OMO_VERSION', '5.1.88')}"],
 }
 
 path = os.environ["TARGET"]
@@ -374,7 +374,7 @@ fi
 # API request — warn loudly so the regression is visible in container logs.
 # (The old /workspace/.opencode/node_modules symlink targeted a pre-1.18
 # plugin path that opencode no longer reads — removed as dead code.)
-OMO_SPEC="oh-my-openagent@${OMO_VERSION:-5.1.35}"
+OMO_SPEC="oh-my-openagent@${OMO_VERSION:-5.1.88}"
 OMO_CACHE="/home/opencode/.cache/opencode/packages/${OMO_SPEC}/node_modules/oh-my-openagent"
 if [ -d "$OMO_CACHE" ]; then
     echo "[entrypoint] OMO plugin cache present: ${OMO_CACHE%/node_modules/oh-my-openagent}"
