@@ -177,6 +177,14 @@ RUN set -eux; \
     rm -rf /tmp/npm-cache-project; \
     chown -R opencode:opencode /workspace/.opencode
 
+# Native OMO config materialized ahead of the OMO 5.x legacy-config migration:
+# the migration is no-clobber when omo.jsonc already exists, whereas importing
+# the legacy oh-my-openagent.json wrote an empty omo.jsonc and dropped the
+# agent/category model routing (observed on 5.1.88). Keep in sync with
+# config/oh-my-openagent.json. Placed after the pre-bake so it does not
+# invalidate the expensive plugin-cache layer.
+COPY --chown=opencode:opencode config/omo.jsonc /workspace/.omo/omo.jsonc
+
 ENV LANGCHAIN_PROVIDER=dashscope \
     LANGCHAIN_MODEL_NAME=qwen3.8-max \
     DASHSCOPE_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1 \

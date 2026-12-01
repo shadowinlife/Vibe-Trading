@@ -425,6 +425,24 @@ class TestOmoModelConfig:
             assert spec["reasoningEffort"] == expected, category
             assert spec["thinking"] == {"type": "enabled"}, category
 
+    def test_native_omo_jsonc_mirrors_legacy_config(self):
+        # The baked native omo.jsonc must carry the same agent/category routing
+        # as oh-my-openagent.json: the OMO 5.x migration is no-clobber on an
+        # existing omo.jsonc, so drift here silently loses model routing.
+        text = (CONFIG_DIR / "omo.jsonc").read_text(encoding="utf-8")
+        text = "\n".join(
+            line for line in text.splitlines() if not line.lstrip().startswith("//")
+        )
+        block = json.loads(text)["[opencode]"]
+        legacy = self._omo_config()
+        for section in ("agents", "categories"):
+            assert set(block[section]) == set(legacy[section]), section
+            for name, spec in legacy[section].items():
+                got = block[section][name]
+                assert got["model"] == spec["model"], (section, name)
+                assert got["reasoningEffort"] == spec["reasoningEffort"], (section, name)
+                assert got["thinking"] == spec["thinking"], (section, name)
+
     def test_opencode_default_model_matches(self):
         config = _rendered()
         assert config["model"] == self.MODEL
