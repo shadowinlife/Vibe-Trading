@@ -4,7 +4,7 @@ description: mymain 分支每次对齐/发布的 changelog——上游基线、�
 type: reference
 status: active
 created: 2026-08-11
-updated: 2026-11-19
+updated: 2026-12-01
 tags: [branch, release, changelog]
 related: [MYMAIN_DIVERGENCE.md]
 ---
@@ -33,6 +33,17 @@ related: [MYMAIN_DIVERGENCE.md]
   「发布 commit」字段，即可随时 `git diff <sha>` 追溯任意历史版本。
 
 ## 发布记录（新 → 旧）
+
+---
+
+### 上游对齐 + 版本升级 · 2026-12-01 — 基线：上游 `3198a8a8b`（+538 commit）+ opencode 1.19.6 / OMO 5.1.88（镜像交付待门禁后补记）
+
+- **发布 commit**：`47fcf6f64`（merge upstream main into mymain：`19c83de9..3198a8a8b`，+538 commit）；跟进修复 `0391637c7`（env-gate noqa）；版本升级提交 `7488423b4`（opencode 1.19.3→1.19.6、OMO 5.1.35→5.1.88）；`release/mymain` tag 本轮不移动
+- **基线**：上游 `3198a8a8b`（自 `19c83de9` 前进 **538 commit / 403 非 merge**）；回退点 `backup/mymain-20261201`
+- **内容**：93 个重叠文件、37 处真冲突按「双方功能并集」解决；上游吸收 provider 网关、SEC filing 摘录/分页、risk-xray 开盘回撤/零持仓修复、归因基准开盘收益、loader-health 区域拦截 + stooq 退出默认美股链、memory FTS 非拉丁查询修复、readonly 重复守卫、空末轮重试、pt-v1.4 caller 取消、options 比较/本地到期修复、NIFTY100 市场身份；本地 F1-F4 / F5-L1 / F7 / F9-F12 / F13 / F14 / F15 全保留。合并适配 4 处：paper_trade legacy 契约同步 pt-v1.4（`cancel_schedule` + `orders[].order_id`）、redaction 增 research_safe 豁免（研究账户 `account_id` 原样回显，broker PII 脱敏不变）、scheduled_research wrapper 测试 import 跟随 `session_reads.py` 重构（`sessions_routes.py` 947→48 行）、两处进程级 env 读取加 noqa
+- **运行时升级**：opencode **1.19.6**（1.19.* 最新）+ OMO **5.1.88**（npm latest），pin 在 `Dockerfile.base` / `Dockerfile` 版本门禁 + `OMO_VERSION` ARG / `opencode.json.tmpl` / `tui.json` / entrypoint fallbacks / `config/package.json` 逐字一致，config-render + entrypoint-supervision pin 测试 **72 passed**；1.19.6 无 Code Mode（v2 专属），code/build agent 模型配置可用性（tool_call/reasoning、build 最大推理）已核实；OMO 5.1.35→5.1.88 无破坏性配置变更
+- **验证**：memory **366/3**、CH **168/11**、schema **53/1 + exit 0**、语义层 **6/0 + exit 0**、README/SKILL pin **122**、F15 portfolio MCP **18**、redaction **635**、scheduled_research wrapper **8**、env gate **exit 0**（1 条上游 WARN）；计数实测 MCP **98/103**、skills **93**、agent tools **135**、brokers **20**、sources **29**；paper_trade 全量待补记
+- **镜像**：镜像交付待门禁后补记（tag/digest 与 IMAGE-MANUAL 由门禁后定稿）
 
 ---
 

@@ -4,20 +4,20 @@ description: mymain 与上游 main 的权威差异台账——独有功能 F1-F9
 type: delta
 status: active
 created: 2026-07-27
-updated: 2026-11-19
+updated: 2026-12-01
 tags: [branch, divergence, upstream, gates]
 related: [MYMAIN_README.md, ../AGENTS.md]
 ---
 
 # mymain 分支差异说明
 
-> 维护者：shadowinlife ｜ 基线：HKUDS/Vibe-Trading `main` @ `19c83de9`（2026-11-14 上游树，2026-11-19 经 PR #18 增量 merge 对齐；自 `c6aaacc5` 前进 100 commit。本轮同时落地 pt-v2.0 跨市场组合栈 F15。历史沿革：2026-10-17 上游曾 force-push 重写历史，旧基线 `b1f6ce71` 不再是 origin/main 祖先，见 §5 2026-10-17 条）
+> 维护者：shadowinlife ｜ 基线：HKUDS/Vibe-Trading `main` @ `3198a8a8b`（2026-12-01 对齐；自 `19c83de9` 前进 **538 commit / 403 非 merge**，merge commit `47fcf6f64`，回退点 `backup/mymain-20261201`。2026-11-19 轮同时落地 pt-v2.0 跨市场组合栈 F15。历史沿革：2026-10-17 上游曾 force-push 重写历史，旧基线 `b1f6ce71` 不再是 origin/main 祖先，见 §5 2026-10-17 条）
 
 ## 1. 分支定位
 
 `mymain` 是 shadowinlife 个人维护的**锁定演进分支**，承载记忆系统 T4 迭代、本地 ClickHouse A 股数据源与纯 opencode+omo+VT MCP harness（F7），功能上领先于社区 `main`。**2026-09-27 路线裁决**：本分支定位为纯粹的 opencode + omo + VT MCP 集成路线——12 领域子代理层与 nano-search-mcp 经验证不够有效已回退，F8 引擎桥与多租户基础设施（前端兼容路线）整体移出至 `mymain-engine-bridge` 分支独立演进，两线零兼容/零相互索引；**2026-10-10 该线废弃封存**（opencode 作为桥接 agents 的方式被证明不可行，见 §5）。本分支作为个人生产/验证环境的稳定基线，所有改动最终以社区 PR 形式回流上游；PR 合入后相应条目从本文档移除，全部合入后本分支回归纯跟踪分支。
 
-相对 `origin/main`（基线 `19c83de9`）的差异总量：**1329 个文件、+261149/−1055 行**（含 `mymain-wiki/` 知识库及其 harness-evolution / harness-migration 归档、分支级 AGENTS.md 扩展、ClickHouse 语义层 Phase 0–2、F9 策略库/调度、F14 MCP 长执行控制面、**F15 pt-v2.0 跨市场组合栈**与 `OpencodeAgent/` harness 层；2026-09-27 回退后不再含 F8 引擎桥与多租户基础设施）。功能历史组织为 **120 个本地 commit**（109 个非 merge + 11 个 merge；F1→F4 memory、F5 ClickHouse+语义层、scheduled_research wrapper、FE-1 本地增量、F7 OpencodeAgent、F9 策略库/调度、F10-F14 策略运行/状态镜像/RM 调度/外部证据/长执行控制、**F15 pt-v2.0 组合栈 42 commit**、wiki docs、harness-migration 评估、OpencodeAgent 版本/交付跟进、本地 gitignore/AGENTS 约定——F1-F4 与 wrapper 可独立作为社区 PR 候选，F5/F7/F9/F14/wiki 个人部署独有，F15 待上游化前置 D6）。2026-10-22 对齐起，paper-trade 本地 pt-v1.1 线已废弃（见 §2.2），pt-v1.x 直接采用上游实现；**F15 是在上游 pt-v1.x 基础上新增的 pt-v2.0 跨市场组合层，非复活旧本地线**。
+相对 `origin/main`（基线 `3198a8a8b`）的差异总量本轮未重测（2026-11-19 @ `19c83de9` 口径为 **1329 个文件、+261149/−1055 行**；含 `mymain-wiki/` 知识库及其 harness-evolution / harness-migration 归档、分支级 AGENTS.md 扩展、ClickHouse 语义层 Phase 0–2、F9 策略库/调度、F14 MCP 长执行控制面、**F15 pt-v2.0 跨市场组合栈**与 `OpencodeAgent/` harness 层；2026-09-27 回退后不再含 F8 引擎桥与多租户基础设施）。功能历史上轮为 **120 个本地 commit**（109 个非 merge + 11 个 merge；本轮新增对齐 merge `47fcf6f64`、env-gate 修复 `0391637c7` 与 opencode 升级 `7488423b4`；F1→F4 memory、F5 ClickHouse+语义层、scheduled_research wrapper、FE-1 本地增量、F7 OpencodeAgent、F9 策略库/调度、F10-F14 策略运行/状态镜像/RM 调度/外部证据/长执行控制、**F15 pt-v2.0 组合栈 42 commit**、wiki docs、harness-migration 评估、OpencodeAgent 版本/交付跟进、本地 gitignore/AGENTS 约定——F1-F4 与 wrapper 可独立作为社区 PR 候选，F5/F7/F9/F14/wiki 个人部署独有，F15 待上游化前置 D6）。2026-10-22 对齐起，paper-trade 本地 pt-v1.1 线已废弃（见 §2.2），pt-v1.x 直接采用上游实现；**F15 是在上游 pt-v1.x 基础上新增的 pt-v2.0 跨市场组合层，非复活旧本地线**。
 
 ## 2. 核心功能差异
 
@@ -26,7 +26,7 @@ related: [MYMAIN_README.md, ../AGENTS.md]
 | # | Feature | 能力 | 核心文件 | 开关 | 上游关系 |
 |---|---|---|---|---|---|
 | **F1** | 反思课程存储 | 按策略类型 append-only JSONL 课程库；标签/子串检索；置信度更新；`auto_reflect_from_run_dir` | `agent/src/memory/reflections.py`（新增）+ 测试 | `VT_MEMORY_REFLECTIONS`（被 `VT_MEMORY=full` 预设隐含） | 上游无对应（remember_tool / memory CLI 是不同暴露面） |
-| **F2** | MCP 记忆工具 | 五个 MCP 工具 memory_save / recall / reinforce / reflect / status；never-raise dict 包络适配层；memory-lifecycle SKILL 工作流 | `agent/src/memory/mcp_adapter.py`（新增）、`agent/mcp_server.py`（注册段）、`agent/src/skills/memory-lifecycle/SKILL.md` | `VT_MEMORY_MCP_TOOLS`（默认 OFF；当前分支 OFF=95 / ON=100 = 上游基数 83 + 3 个语义层 ch_* 工具 + 1 个 scheduled_research wrapper + 3 个策略库工具 promote/evaluate/schedule + 5 个 RM 调度工具 list/pause/resume/delete/retarget；ON 另加 5 个 memory_* 工具） | 上游无 MCP 面记忆工具（上游 MCP 面现为 83，含 research_lab 与 paper_trade_reconcile） |
+| **F2** | MCP 记忆工具 | 五个 MCP 工具 memory_save / recall / reinforce / reflect / status；never-raise dict 包络适配层；memory-lifecycle SKILL 工作流 | `agent/src/memory/mcp_adapter.py`（新增）、`agent/mcp_server.py`（注册段）、`agent/src/skills/memory-lifecycle/SKILL.md` | `VT_MEMORY_MCP_TOOLS`（默认 OFF；当前分支 OFF=98 / ON=103 = 上游基数 86 + 3 个语义层 ch_* 工具 + 1 个 scheduled_research wrapper + 3 个策略库工具 promote/evaluate/schedule + 5 个 RM 调度工具 list/pause/resume/delete/retarget；ON 另加 5 个 memory_* 工具） | 上游无 MCP 面记忆工具（上游 MCP 面现为 86，含 research_lab 与 paper_trade_reconcile） |
 | **F3** | 回测反思钩子 | `run_backtest` 成功后 fire-and-forget 提取 run_card 课程（MCP 与 in-process 入口均覆盖，非致命）；附延迟基准（bench marker，p50<200ms / p95<500ms）与 5 会话并发测试 | `agent/src/tools/backtest_tool.py`（钩子段）、`agent/tests/memory/test_latency_bench.py`、`test_concurrent_mcp.py`、`conftest.py`、`pyproject.toml` | 随 F1 联动 | 上游 post-backtest attribution 是 prompt 驱动，机制不同 |
 | **F4** | MemoryGuard + 项目目录存储 | FastMCP middleware：工具调用后自动 memory_save + memory_reflect（零 LLM）；`VT_MEMORY_BASE_DIR` 支持记忆存项目目录；默认路径跟随 `get_runtime_root()`（`VIBE_TRADING_HOME` 感知） | `agent/src/memory/memory_guard.py`（新增）、`agent/src/memory/persistent.py`（`_default_memory_base`）、`agent/src/config/env_schema.py`（`MemoryConfig.base_dir`） | middleware **无条件注册**（债务 D1） | 上游 memory 仍锚定 `~/.vibe-trading`（上游对 persistent.py 的改动——FTS5 排序衰减、FTS5 tokenizer 下限——均不同关注面，两者并存） |
 | **F5** | ClickHouse A 股数据源 + 语义层 | CH HTTP connector + OHLCV loader（DataLoaderProtocol）+ 基本面 Provider（回退 Tushare）+ 四只资金流工具 CH 优先回退；A 股 chain 与路由以 clickhouse 为首选。**语义层 Phase 0–2**（2026-08-12，2026-10-29 扩展为 v2）：57 表（55 业务 + 2 运维）DDL 快照 + 9 表 444 列 COMMENT + 单位 registry（`clickhouse_units.py`）+ 显式 199 列（`clickhouse_columns.py`）+ `get_valuation` + llm_role 受约束灵活性通道（`ch_list_tables` / `ch_describe_table` / `ch_query`，sqlglot AST 守卫） | `agent/src/clickhouse_connector.py`、`agent/backtest/loaders/clickhouse.py`、`agent/src/tools/clickhouse_fallbacks.py`、`schema/clickhouse/`、`agent/src/tools/clickhouse_query_tool.py`、`agent/src/tools/clickhouse_explore_tools.py`、`agent/src/tools/valuation_tool.py` 等 168 文件（含 2026-10-29 语义层 v2） | `CLICKHOUSE_*`（DataConfig）；灵活性通道 `CLICKHOUSE_LLM_USER` / `CLICKHOUSE_LLM_PASSWORD` | 个人部署独有，不回流 |
@@ -38,7 +38,7 @@ related: [MYMAIN_README.md, ../AGENTS.md]
 | **F14** | MCP 长执行控制面 | 原实例 find/start/status/stop、冻结回测 prepare/execute、因子原型；D-3/D-6 摘要、固定提示词、停止证据与有界结果回读 | `agent/src/strategy_runs/`（control_contract/control_store/control_service/execution_start_service/execution_stop_service/native_supervisor/backtest_materialize/backtest_config）、`agent/src/api/{execution_control,factor_prototype,backtest_prepare}_routes.py`、`agent/strategy_run_server.py` | service token（`RM_VT_STRATEGY_RUN_TOKEN_FILE`）；`VIBE_TRADING_ALLOWED_RUN_ROOTS` 限定 run_dir | 个人部署与 RM 消费面独有，暂不回流；门 pending，交付候选 |
 | **F15** | pt-v2.0 跨市场组合栈 | 上游 issue #1938 Phase 2 的本地实现（4 wave / 42 commit）：`paper_trade_step` 增 `mode:"portfolio"` oneOf 分支（不新增工具）——单调用跨 cn_a/hk/us 多 bucket、每 bucket 独立市场规则与 legacy 撮合、多币种现金 + 声明时点直接对 FX（禁反转/三角）、`target_weights` 纯规划与撮合分离、单日 NAV 桥/币种/市场/行业暴露/集中度/ caller 基准/贡献归因（强制 tie-out）、四层非循环 JCS 溯源哈希；`paper_trade_reconcile` 增组合文档独立 Decimal 重放（bucket/持仓身份变异可检出）。遗留 pt-v1.x 契约字节级不变（golden SHA 锁定）；研究-only，无下单路径 | `agent/src/tools/paper_trade/portfolio/`（17 模块）、`tool.py` mode 门、`reconcile.py` 分发、`schema/tool_contracts/paper_trade_step-v2.0.json` + 包内镜像、README/guides/SKILL/locales | 无开关；`mode` 字段判别，缺省走 legacy 单市场 | 上游候选（队列 ⑨），**前置债务 D6**（行数硬顶拆分、ST 涨跌停带宽接线、重复 helper 收拢等）；本地已交付 v3.20.0 镜像 |
 
-> F9 于 2026-10-25 合入本地 `mymain`（81df3a992），新增 3 个 MCP 工具（promote/evaluate/schedule_strategy）与 4 个 agent tools（含 list_strategy_library）；本表计数以 §3.2 实测为准（2026-11-19：MCP 95/100、agent tools 130）。最新运行计数见 [timeline](../history/timeline.md) 的 2026-11-19 条。
+> F9 于 2026-10-25 合入本地 `mymain`（81df3a992），新增 3 个 MCP 工具（promote/evaluate/schedule_strategy）与 4 个 agent tools（含 list_strategy_library）；本表计数以 §3.2 实测为准（2026-12-01：MCP 98/103、agent tools 135、skills 93）。最新运行计数见 [timeline](../history/timeline.md) 的 2026-12-01 条。
 
 ### 2.2 已随对齐消除的历史分歧（上游已承接）
 
@@ -64,6 +64,8 @@ related: [MYMAIN_README.md, ../AGENTS.md]
 **2026-10-22 核查结论**：上游自 `596fcf3d` 前进 **150 commit**（v0.1.18 发布、paper-trade #1939 合入、scheduler/usage 系列等），逐项核对 F1–F5/F7 均**未被上游取代**；本地 paper-trade 线按裁决废弃（上游 #1939 已合入，见 §2.2）。计数随本轮对齐更新：MCP 上游基数 **82**（本分支 OFF=**86** / ON=**91**）、agent tools 上游 **113**（本分支 **117** = +3 ch_* +1 get_valuation）、skills 91（上游 90 + memory-lifecycle）、数据源 30（上游 29 + clickhouse）。
 
 **2026-10-27 核查结论**：上游自 `11cff3f3` 前进 **119 commit（72 个非 merge）**（paper-trade/quantlib/factors/loaders/backtest 正确性批次、memory frontmatter UTC、session/swarm/scheduled 修复等），逐项核对 F1–F5/F7/F9 均**未被上游取代**；上游新增 MCP 工具 **0**、skills **0**、loaders **0**，MCP 基数维持 **82**。计数随本轮对齐校正：MCP 上游基数 **82**（本分支 OFF=**94** / ON=**99**，2026-10-28 加入 5 个 RM 调度工具）、agent tools 上游 **113**（本分支 **121** = +3 ch_* +1 get_valuation +4 策略库工具）、skills 91（上游 90 + memory-lifecycle）、数据源 30（上游 29 + clickhouse）。
+
+**2026-12-01 核查结论**：上游自 `19c83de9` 前进 **538 commit（403 非 merge，至 `3198a8a8b`）**，经 merge `47fcf6f64` 落地；93 个重叠文件、37 处真冲突按「双方功能并集」解决。逐项核对本地 F1-F4/F5+L1/F7/F9-F12/F13/F14/F15 全部保留、未被上游取代。上游 MCP 面净变化 83 → **86**；本分支 **OFF=98 / ON=103**（+12 本地工具不变）。计数随本轮对齐校正：MCP 上游基数 **86**（本分支 OFF=**98** / ON=**103**）、keyless agent tools **135**、bundled skills **93**、brokers **20**、数据源 29（上游 28 + clickhouse）、Tool 类 11。合并适配 4 处（paper_trade legacy 契约同步 pt-v1.4、redaction 增 research_safe 豁免、scheduled_research wrapper 跟随 `session_reads` 重构、两处进程级 env 读取加 noqa），详见 §5 2026-12-01 条。
 
 **2026-11-19 核查结论**：上游自 `c6aaacc5` 前进 **100 commit**（至 `19c83de9`：provider 网关、期权波动率曲面、pt-v1.3 volume-share、paper_trade_reconcile（#2197）、grounding 修复、新闻等），经 PR #18 与 F15 pt-v2.0 组合栈一并增量 merge 落地。逐项核对 F1–F5/F7/F9/F13/F14 均**未被上游取代**；上游对 memory/clickhouse/strategy_runs/OpencodeAgent 面零触碰。上游 MCP 面净变化 82 → **83**（新增 paper_trade_reconcile）；本分支 **OFF=95 / ON=100**（+12 本地工具不变）。计数随本轮对齐校正：MCP 上游基数 **83**（本分支 OFF=**95** / ON=**100**）、agent tools 上游 **122**（本分支 **130** = +3 ch_* +1 get_valuation +4 策略库）、skills 90（上游 89 + memory-lifecycle）、数据源 29（上游 28 + clickhouse）、Tool 类 11。合并冲突 18 文件按「双方功能并集」解决（mymain L1 来源完整性/FE-1 R3 信封/执行控制 env scrub 全保留），详见 §5 2026-11-19 条。
 
@@ -99,12 +101,12 @@ related: [MYMAIN_README.md, ../AGENTS.md]
 ### 3.1 测试套件与静态门禁（conda env `legonanobot`，macOS arm64 / Python 3.12）
 
 ```bash
-# memory 套件（含上游孤儿恢复/GC/pin 测试与上游新增 FTS5 衰减/tokenizer/hierarchy/UTC 时间戳修复测试）——基线 353 passed / 3 skipped（2026-11-09 实测；历史条目中的 375/2 为旧环境口径）
+# memory 套件（含上游孤儿恢复/GC/pin 测试与上游新增 FTS5 衰减/tokenizer/hierarchy/UTC 时间戳修复测试）——基线 366 passed / 3 skipped（2026-12-01 实测；上一轮 353/3 为 2026-11-09 口径）
 python -m pytest agent/tests/memory/ agent/tests/test_persistent_memory.py \
   agent/tests/test_memory_orphan_recovery.py agent/tests/test_memory_gc.py \
   agent/tests/test_env_schema.py -q
 
-# ClickHouse 套件（F5 原始 3 文件 + 语义层 Phase 0–2 + 连接器健康/日期漂移回归）——基线 166 passed / 11 skipped（skip = 需真实 CH 连接；2026-11-09 实测）
+# ClickHouse 套件（F5 原始 3 文件 + 语义层 Phase 0–2 + 连接器健康/日期漂移回归）——基线 168 passed / 11 skipped（skip = 需真实 CH 连接；2026-12-01 实测）
 python -m pytest agent/tests/test_clickhouse_loader.py \
   agent/tests/test_clickhouse_connector_health.py \
   agent/tests/test_clickhouse_fundamentals.py agent/tests/test_clickhouse_flow.py \
@@ -113,30 +115,32 @@ python -m pytest agent/tests/test_clickhouse_loader.py \
   agent/tests/test_clickhouse_units.py agent/tests/test_tushare_fallbacks.py \
   agent/tests/test_valuation_tool.py -q
 
-# ClickHouse schema 门禁（DDL 导出/注释门禁单测 + comments.yaml 覆盖门禁）——基线 53 passed / 1 skipped + exit 0（2026-11-09 实测）
+# ClickHouse schema 门禁（DDL 导出/注释门禁单测 + comments.yaml 覆盖门禁）——基线 53 passed / 1 skipped + exit 0（2026-12-01 实测）
 python -m pytest tools/test_ci_clickhouse_comments_gate.py \
   tools/test_clickhouse_apply_comments.py tools/test_clickhouse_export_ddl.py -q
 python tools/ci_clickhouse_comments_gate.py
 
-# 语义层一致性门禁（57 表契约 vs metadata vs 生成物）——基线 6 passed / 0 violations（2026-11-09 实测）
+# 语义层一致性门禁（57 表契约 vs metadata vs 生成物）——基线 6 passed / 0 violations + exit 0（2026-12-01 实测）
 python -m pytest tools/test_semantic_layer_gate.py -q
 python tools/ci_semantic_layer_gate.py
 
 # 2026-10-29 子集：loader / market_data 92 passed / 3 skipped（全量 CH 10 文件套件本轮未重跑）
 # 2026-10-30 全量 CH 套件（含新增 connector health）：166 passed / 11 skipped
 
-# paper_trade 套件（F15 pt-v2.0 + 上游 pt-v1.x）——基线 1267 passed / 8 skipped（2026-11-19 合并后实测；3 个上游旧计数 pin 83 随并集合并更新为 95 后复跑绿，reconcile 47 / golden+determinism+purity 31 子集全绿）
+# paper_trade 套件（F15 pt-v2.0 + 上游 pt-v1.x）——基线 1267 passed / 8 skipped（2026-11-19 合并后实测；3 个上游旧计数 pin 83 随并集合并更新为 95 后复跑绿，reconcile 47 / golden+determinism+purity 31 子集全绿）；2026-12-01 对齐后全量待补测（本轮 F15 portfolio MCP 18 passed）
 python -m pytest agent/tests/ -k paper_trade -q
 
-# README/SKILL.md 计数门禁——基线 122 passed（2026-11-09 实测持平；上游已把能力清单拆入 `guides/{capabilities,mcp,cli-and-api}.md`，pin 测试读取 README + guides 合并文本；七份 README + manifest 全套 pin，含 quantlib badge 函数/模块数双锚定）
+# README/SKILL.md 计数门禁——基线 122 passed（2026-12-01 实测持平；上游已把能力清单拆入 `guides/{capabilities,mcp,cli-and-api}.md`，pin 测试读取 README + guides 合并文本；七份 README + manifest 全套 pin，含 quantlib badge 函数/模块数双锚定）
 python -m pytest agent/tests/test_readme_counts.py agent/tests/test_distribution_skill_manifest.py -q
 
 # 前端门禁（Navigation / Layout / i18n）——基线 26 + 26 + 43 passed（2026-11-09 实测）
 cd frontend && npx vitest run src/components/layout/__tests__/Navigation.test.tsx \
   src/components/layout/__tests__/Layout.test.tsx src/i18n/__tests__/i18n.test.ts
 
-# env-var AST 门禁——基线 exit 0（4 条 WARN 来自上游 llm.py，与本分支无关；2026-11-09 复跑）
+# env-var AST 门禁——基线 exit 0（1 条 WARN：上游 `settings.py` 的 `os.environ.pop`，与本分支无关；2026-12-01 复跑）
 python tools/ci_env_var_gate.py
+
+# 2026-12-01 对齐轮补充：redaction 套件 635 passed（含 paper_trade 研究账户 account_id 回显契约）；scheduled_research wrapper 8 passed；F15 portfolio MCP 18 passed
 
 # 延迟基准（默认跳过，显式运行）
 python -m pytest agent/tests/memory/test_latency_bench.py -m bench
@@ -145,7 +149,7 @@ python -m pytest agent/tests/memory/test_latency_bench.py -m bench
 ### 3.2 端到端冒烟（本地）
 
 ```bash
-# MCP 工具计数门控：OFF=95 / ON=100（上游基数 83（19c83de9 实测：82 + paper_trade_reconcile）+ 本分支 3 个 ch_* 语义层工具 + 1 个 scheduled_research wrapper + 3 个策略库工具 promote/evaluate/schedule_strategy + 5 个 RM 调度工具；ON 另加 5 个 memory_* 工具）
+# MCP 工具计数门控：OFF=98 / ON=103（上游基数 86（3198a8a8b 实测）+ 本分支 3 个 ch_* 语义层工具 + 1 个 scheduled_research wrapper + 3 个策略库工具 promote/evaluate/schedule_strategy + 5 个 RM 调度工具；ON 另加 5 个 memory_* 工具）
 cd agent
 python -c "import asyncio, mcp_server; print(len(asyncio.run(mcp_server.mcp.list_tools())))"
 VT_MEMORY_MCP_TOOLS=1 python -c "import asyncio, mcp_server; print(len(asyncio.run(mcp_server.mcp.list_tools())))"
@@ -191,7 +195,7 @@ VT_MEMORY_MCP_TOOLS=1 python -c "import asyncio, mcp_server; print(len(asyncio.r
 
 ### 4.3 上游 pin 测试带来的持续义务
 
-- **README/SKILL.md 计数**（`test_readme_counts.py`、`test_distribution_skill_manifest.py`）：每增删一个 skill / loader / MCP 顶层工具，必须同步**七份** README（上游 2026-09 新增 README_id.md 印尼语版）+ `agent/SKILL.md` + 上游拆分后的 `guides/capabilities.md` / `guides/mcp.md` 计数（当前：skills=90、Tool 类=11、sources=29（上游 28 + clickhouse）、本分支 MCP 头注释 95/100、`guides/mcp.md` 工具清单与 prose=95、SKILL.md `Available MCP Tools (95)` 与 `Finance Skills (90)` 小节标题、guides 树行 agent tools=130（上游 122 + 3 ch_* + 1 get_valuation + 4 策略库工具）与 mcp_server.py 树行=95；F15 的 `test_mcp_paper_trade_portfolio.py` 另以 `EXPECTED_MCP_TOOL_COUNT=95` 钉住合并后并集计数，`test_paper_trade_docs_v2.py` 钉住 docstring "Surfaces 95 tools"）。注：上游 `test_readme_counts.py` 的 READMES 元组锚定**全部七份**（en/zh/ja/ko/ar/es/id），且 `test_data_sources_prose_states_the_real_source_count` 单独钉住每份 README 的首句源数量——本地增量（clickhouse 行、ch_*/scheduled_research/strategy 工具清单、计数）必须同步进七份 README 与两份 guides。
+- **README/SKILL.md 计数**（`test_readme_counts.py`、`test_distribution_skill_manifest.py`）：每增删一个 skill / loader / MCP 顶层工具，必须同步**七份** README（上游 2026-09 新增 README_id.md 印尼语版）+ `agent/SKILL.md` + 上游拆分后的 `guides/capabilities.md` / `guides/mcp.md` 计数（当前：skills=93、Tool 类=11、sources=29（上游 28 + clickhouse）、brokers=20、本分支 MCP 头注释 98/103、`guides/mcp.md` 工具清单与 prose=98、SKILL.md `Available MCP Tools (98)` 与 `Finance Skills (93)` 小节标题、guides 树行 agent tools=135（本地增量 8：3 ch_* + 1 get_valuation + 4 策略库工具）与 mcp_server.py 树行=98；F15 的 `test_mcp_paper_trade_portfolio.py` 另以 `EXPECTED_MCP_TOOL_COUNT=98` 钉住合并后并集计数，`test_paper_trade_docs_v2.py` 钉住 docstring "Surfaces 98 tools"）。注：上游 `test_readme_counts.py` 的 READMES 元组锚定**全部七份**（en/zh/ja/ko/ar/es/id），且 `test_data_sources_prose_states_the_real_source_count` 单独钉住每份 README 的首句源数量——本地增量（clickhouse 行、ch_*/scheduled_research/strategy 工具清单、计数）必须同步进七份 README 与两份 guides。
 - **命名一致性**（`test_recovered_orphan_and_new_write_agree_on_the_same_path`）：routed 条目命名保持 `<category>/<slug>.md`，不得改回带类型前缀方案。
 - **env-var AST 门禁**（`tools/ci_env_var_gate.py`）：新增环境变量必须声明进 `env_schema.py` 并经 config accessor 读取，禁止裸 `os.getenv` / `os.environ`。
 
@@ -220,6 +224,19 @@ VT_MEMORY_MCP_TOOLS=1 python -c "import asyncio, mcp_server; print(len(asyncio.r
 | R2 ✅ | **A 股结构化检索替换引擎**（2026-09-27 立项，**2026-10-31 完成**：F13 以 6 个零 key skill 承接全部五类，gov.cn 政策用站内检索打通，不引入 DashScope/第三方 key；见 [F13 卡片](../features/f13-ashare-evidence-skills.md)） | nano-search-mcp 回退后（§5 2026-09-27 条），年报/半年报/季报全文、公告检索、监管处罚、机构调研/业绩说明会、gov.cn 行业政策失去专用通道；`web_search`（ddgs 多引擎）+ `get_research_reports` / `get_stock_news` 只覆盖通用检索与研报/新闻。候选方向：akshare 结构化接口（公告/研报已有部分封装）、tushare 扩展权限、自建 RSSHub 实例、或第三方金融检索 API。判据：可自部署、结构化返回（非仅网页快照）、覆盖上述五类、维护成本低于 nano-search 实测水平 |
 
 ## 5. 迭代笔记
+
+### 2026-12-01 上游对齐 3198a8a8b（+538 commit）+ opencode 1.19.6 / OMO 5.1.88 升级
+
+- **交付链**：`backup/mymain-20261201` 回退点 → merge commit `47fcf6f64`（`Merge upstream main into mymain (19c83de9..3198a8a8b, +538 commits)`），93 个重叠文件、**37 处真冲突**按「双方功能并集」解决（上游机制 + 本地增量并存）→ 跟进修复 `0391637c7`（两处刻意进程级 env 读取的 env-gate noqa 标记）→ opencode/OMO 升级提交 `7488423b4`。镜像重建与交付不在本条，见「边界」。
+- **上游增量**：自 `19c83de9` 前进 **538 commit（403 非 merge）**，origin/main tip `3198a8a8b`。吸收要点：provider 网关、SEC filing 摘录与分页、risk-xray 开盘回撤与零持仓修复、归因基准开盘收益、loader-health 区域拦截与 stooq 退出默认美股链、memory FTS 非拉丁查询修复、readonly 重复守卫、空末轮重试、pt-v1.4 caller 取消（`cancel_schedule` + `orders[].order_id`）、options 比较与本地到期修复、NIFTY100 市场身份。
+- **本地增量保留**：F1-F4 记忆、F5 CH-first 链 + L1 来源完整性、F7 OpencodeAgent、F9-F12 策略库/调度/RM 工具、F13 证据 skills、F14 执行控制、F15 pt-v2.0 组合栈。
+- **合并适配 4 处**：(a) `tool_portfolio._LEGACY_PROPERTIES` 的 paper_trade legacy published schema 同步上游 pt-v1.4（`cancel_schedule`、`orders[].order_id`、interval 描述）；(b) redaction 增 `research_safe` 豁免，paper_trade 研究账户 `account_id` 原样回显（R4 契约），broker `trading_*` PII 脱敏不变（上游把 `redact_tool_result` 改为 JSON-aware 后过度脱敏研究账户 ID）；(c) scheduled_research wrapper 测试 import 跟随上游 `session_reads` 重构（`sessions_routes.py` 947→48 行，SSE helpers 移至 `session_reads.py`）；(d) runner sandbox 开关与 RM owner-binding 路径两处进程级 env 读取加 env-gate noqa 标记。
+- **计数（2026-12-01 运行时实测）**：MCP **OFF=98 / ON=103**（上游基数 86 + 12 本地工具；旧口径 95/100）、bundled skills **93**（旧 90）、keyless agent tools **135**（旧 130）、brokers **20**（旧 19）、sources **29** 不变（clickhouse-led）。
+- **验证基线**（conda `legonanobot`，macOS arm64 / Python 3.12）：memory **366 passed / 3 skipped**（旧 353/3）、ClickHouse **168 passed / 11 skipped**（旧 166/11）、CH schema 门禁 **53 passed / 1 skipped + exit 0**、语义层门禁 **6 passed / 0 violations + exit 0**、README/SKILL pin **122 passed**、F15 portfolio MCP **18 passed**、redaction 套件 **635 passed**、scheduled_research wrapper **8 passed**、env-var AST 门禁 **exit 0**（1 条上游 WARN：`settings.py` 的 `os.environ.pop`）。paper_trade 全量套件结果待补记。
+- **运行时升级**：opencode **1.19.6**（1.19.* 最新，2026-11-17 发布）、OMO **5.1.88**（npm latest）。pin 在 `Dockerfile.base`、`Dockerfile` 版本门禁 + `OMO_VERSION` ARG、`opencode.json.tmpl`、`tui.json`、entrypoint fallbacks、`config/package.json` 逐字一致；config-render + entrypoint-supervision pin 测试同步（**72 passed**）。
+- **Code Mode 核查**：opencode 1.19.6（v1 线）**无 Code Mode**，`full_codemode` / `codemode_agents` 为 opencode v2 专属。用户澄清「code model 能力」指 code/build agent 的模型配置可用性（tool_call/reasoning 开启、build agent 最大推理），已核实存在，无需 v2。
+- **OMO 兼容核查**：5.1.35→5.1.88 无破坏性配置变更（`reasoningEffort` / `thinking` 已弃用但仍被接受；schema 仅新增可选 `models_distribution`）。历史 5.1.40 首次 `/config` 挂起是项目作用域插件安装问题，不是 5.1.40 缺陷。
+- **边界**：镜像启动门禁、镜像 tag/digest 与 IMAGE-MANUAL 更新待门禁后由交付记录补记（本条不写镜像事实）；paper_trade 全量套件待补记。
 
 ### 2026-11-20 swarm LLM 凭据桥 + 缺失 key fail-fast（v3.20.1，review→merge→tag→镜像全链路）
 
