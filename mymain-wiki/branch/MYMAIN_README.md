@@ -4,7 +4,7 @@ description: mymain 分支每次对齐/发布的 changelog——上游基线、�
 type: reference
 status: active
 created: 2026-08-11
-updated: 2026-12-01
+updated: 2026-12-07
 tags: [branch, release, changelog]
 related: [MYMAIN_DIVERGENCE.md]
 ---
@@ -33,6 +33,19 @@ related: [MYMAIN_DIVERGENCE.md]
   「发布 commit」字段，即可随时 `git diff <sha>` 追溯任意历史版本。
 
 ## 发布记录（新 → 旧）
+
+---
+
+### VT-STRAT-0017 修复 + 上游对齐 + 镜像交付 · 2026-12-07 — v3.23.0-upstream-align-20261207（基线：上游 `9aeed407c`，+119 commit）
+
+- **发布 commit**：`19998d2b8`（merge upstream main into mymain：`3198a8a8b..9aeed407c`，+119 commit）；0017 修复经 fork PR [#26](https://github.com/shadowinlife/Vibe-Trading/pull/26) 合入（merge `281e8835b`、修复提交 `751e75942`）；跟进 pin 适配 `6c5ca9992`（test_llm build_llm policy + cli_parser_snapshot）；wiki 台账 `1cb3010bf`；`release/mymain` 移动 tag 本轮不移动（沿镜像交付惯例）
+- **基线**：上游 `9aeed407c`（自 `3198a8a8b` 前进 **119 commit / 90 非 merge**）；回退点 `backup/mymain-20261207`（= `281e8835b`）
+- **0017 修复**：2026-12-01 对齐采纳上游 keyword-only `roots`/`policy` 新签名（`safe_run_dir`/`run_backtest`/`fetch_data_map`/`build_registry`/`FileBoundTool`/`ToolRegistry`/`read_run_artifact`），本地 strategy_runs/factors/strategy_library 调用方与测试未同步 → prepare 对合法冻结声明必抛 TypeError → 503 `storage_unavailable`。修复 10 处生产调用点 + `runner._execute_stages` roots NameError + `run_code_entry`；附带恢复两处同源合并回归——**会话 tool_allowlist 安全边界**（AgentLoop→AgentRuntime 重构丢弃 allowlist 透传，受限会话会拿到全量工具面）与 **metric_sources 结果预算裁剪**；移除掩盖回归的旧签名 stub、适配约 20 个测试文件、新增 metric_sources 回归测试。聚焦 **987 passed**，两轴 code-review 通过，0013 冻结合同未触碰
+- **内容**：23 个冲突文件按「双方功能并集」解决——mootdx 退役保留 clickhouse、alpha universe 重写适配 `enrich_panel`/`wide_from_fetched`、Pixel Office 移除保留 F9 strategy 导航（14 链接）、research_lab/runner/options_portfolio 本地 F5 provenance+caliber 与上游 calendar-timezone groups 并存、preflight 采纳上游 removed-provider 容错保留 missing_api_key_hint、test_analysis_reliability 采纳上游 universe API 保留本地 substituted-resolver 测试、docs 计数刷新、windows-lock 并集本地 clickhouse-connect/lz4/backports-zstd/sqlglot 与上游 bump。上游吸收 alpha universe 注册表、memory dedup/召回修复、冻结日历时区重放、Windows background CI job、依赖 bump；本地 F1-F4/F5+L1/F7/F9-F16 全保留
+- **计数实测**：MCP **OFF=98 / ON=103**（PixelOffice 不在 MCP 面，计数不变）、bundled skills **88**、keyless agent tools **134**（−1 PixelOffice）、sources **27**（去 mootdx）、quantlib **237 callables / 26 modules / 313 exports**、brokers **20**、engines 13、presets 31、alphas 478
+- **验证**：memory **384/3**、ClickHouse **168/11**、paper_trade **1345/8**、schema/semantic/comments 门禁 **exit 0**、env gate **exit 0**（1 上游 WARN）、前端 **84**、readme/manifest **122**、OpencodeAgent **225/1**、冲突相关套件 **345**（3 项 research_lab 冻结基准为 D7 既有）；**全量 26492 passed / 72 failed / 179 skipped**（26m04s，CLICKHOUSE 离线）——72 = 33 环境性 + 4 本地 D5 + 35 既有行为/集成债务 D7，**本轮零新增回归**（preflight/spawn_agent/settings_api/tool_output_dir 在 pre-alignment 备份 `281e8835b` 复现；research_frozen_timezones ×15 为上游新测试 vs 本地 F5 provenance 契约张力）。环境补装 `exchange-calendars`（requirements 已声明）后 gateway/history 套件转绿
+- **镜像**：`opencode-serve:v3.23.0-upstream-align-20261207`（linux/amd64，**4.6 GB**，image ID `sha256:ea7aa00c7870…`），复用 base `opencode-serve-base:latest`（opencode 1.19.6 + OMO 5.1.88，本轮无版本升级）；VT vendor 自本轮对齐树 `git archive`。首次构建 OMO 预烘 npm `ECONNRESET` 网络瞬断，重试一次成功（pip 层缓存复用）。镜像内实证：0017 修复/allowlist 安全修复/alpha_bench_frozen 适配均在位、mootdx 已去 clickhouse 在位（27 源）、VT MCP ON=103。**启动门禁 PASS**（`OFFLINE=1`、预算 300s、`REQUIRE_IMAGE=1`）：listening **8.0s**、首次 `/config` 200 **26.2s**、VT MCP connected **30.1s**、entry listening **32.9s**、entry `/health` 200 **35.0s**。registry 双仓推送待 operator 确认（本 worktree 无 `.env` registry 凭据，本轮未推）
+- **债务**：D7 登记 35 项既有行为/集成债务（见 DIVERGENCE §4.5），下次对齐轮前逐项判定处理
 
 ---
 
