@@ -10,7 +10,9 @@ import pytest
 
 from backtest import runner
 from backtest.run_card import write_run_card
+from src.config.accessor import get_env_config
 from src.research_lab.execution import freeze_run
+from src.tools.path_utils import FileRoots
 
 _CODE = "000001.SZ"
 
@@ -124,7 +126,7 @@ def test_federation_round_trip_through_freeze_and_replay(
         "interval": "1D",
         "frozen_data_manifest": str(manifest_path),
     }
-    result = runner.fetch_data_map(config)
+    result = runner.fetch_data_map(config, roots=FileRoots.from_config(get_env_config().api))
 
     entry = result.data_provenance[_CODE]
     assert entry["source"] == "federated"
@@ -153,4 +155,4 @@ def test_replay_rejects_malformed_federation(
     }
 
     with pytest.raises(ValueError, match="federation"):
-        runner.fetch_data_map(config)
+        runner.fetch_data_map(config, roots=FileRoots.from_config(get_env_config().api))

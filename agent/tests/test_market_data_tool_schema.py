@@ -14,6 +14,8 @@ from typing import Any
 from unittest import mock
 
 import src.tools.market_data_tool as mod
+from src.config.accessor import get_env_config
+from src.tools.path_utils import FileRoots
 
 _VALID_CALL = {
     "codes": ["600519.SH", "AAPL.US"],
@@ -49,7 +51,7 @@ def _run_with_payload(payload: dict[str, Any]) -> dict[str, Any]:
     """Run the tool with the fetch layer answering ``payload`` verbatim."""
     envelope = json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False)
     with mock.patch.object(mod, "fetch_market_data_json", return_value=envelope):
-        out = mod.MarketDataTool().execute(**_VALID_CALL)
+        out = mod.MarketDataTool(roots=FileRoots.from_config(get_env_config().api)).execute(**_VALID_CALL)
     return json.loads(out)
 
 
@@ -147,13 +149,13 @@ def test_no_data_error_envelope_passes_through_unchanged():
         allow_nan=False,
     )
     with mock.patch.object(mod, "fetch_market_data_json", return_value=error_envelope):
-        out = mod.MarketDataTool().execute(**_VALID_CALL)
+        out = mod.MarketDataTool(roots=FileRoots.from_config(get_env_config().api)).execute(**_VALID_CALL)
     assert out == error_envelope
 
 
 def test_validation_error_envelope_shape_unchanged():
     out = json.loads(
-        mod.MarketDataTool().execute(
+        mod.MarketDataTool(roots=FileRoots.from_config(get_env_config().api)).execute(
             codes=[], start_date="2026-01-01", end_date="2026-03-31"
         )
     )
@@ -163,5 +165,5 @@ def test_validation_error_envelope_shape_unchanged():
 
 def test_non_json_fetch_result_passes_through_unchanged():
     with mock.patch.object(mod, "fetch_market_data_json", return_value="not-json"):
-        out = mod.MarketDataTool().execute(**_VALID_CALL)
+        out = mod.MarketDataTool(roots=FileRoots.from_config(get_env_config().api)).execute(**_VALID_CALL)
     assert out == "not-json"

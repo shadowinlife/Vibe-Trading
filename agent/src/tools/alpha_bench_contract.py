@@ -30,7 +30,8 @@ from pydantic import (
     model_validator,
 )
 
-from src.tools.path_utils import safe_run_dir
+from src.config.accessor import get_env_config
+from src.tools.path_utils import FileRoots, safe_run_dir
 
 _CANDIDATE_ID_PATTERN = r"^[a-z][a-z0-9]+_[a-z0-9_]+$"
 _MAX_SYMBOLS = 500
@@ -176,7 +177,7 @@ class FrozenBenchSpec(BaseModel):
         if not candidate.is_absolute():
             raise ValueError("output_dir must be an absolute path")
         try:
-            return safe_run_dir(str(candidate))
+            return safe_run_dir(str(candidate), roots=FileRoots.from_config(get_env_config().api))
         except ValueError as exc:
             raise ValueError(str(exc)) from exc
 

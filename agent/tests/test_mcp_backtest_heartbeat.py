@@ -20,6 +20,7 @@ import pytest
 import mcp_server
 import src.tools.backtest_tool as backtest_tool_mod
 from src.config.limits import MCP_TOOL_RESULT_BYTE_BUDGET
+from src.tools.path_utils import FileRoots
 
 
 class _RecordingContext:
@@ -42,8 +43,8 @@ def fast_heartbeat(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_slow_run_emits_repeated_increasing_heartbeats(
     fast_heartbeat, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def slow_run(run_dir: str, *, byte_limit: int | None = None) -> str:
-        del run_dir, byte_limit
+    def slow_run(run_dir: str, *, roots: FileRoots, byte_limit: int | None = None) -> str:
+        del run_dir, roots, byte_limit
         time.sleep(0.3)
         return '{"status": "ok"}'
 
@@ -67,7 +68,8 @@ def test_ctx_none_returns_identical_result(
 ) -> None:
     calls: list[tuple[str, int | None]] = []
 
-    def fake_run(run_dir: str, *, byte_limit: int | None = None) -> str:
+    def fake_run(run_dir: str, *, roots: FileRoots, byte_limit: int | None = None) -> str:
+        del roots
         calls.append((run_dir, byte_limit))
         return '{"status": "ok", "run_dir": "%s"}' % run_dir
 
@@ -84,8 +86,8 @@ def test_fast_run_returns_intact_with_at_most_one_report(
 ) -> None:
     monkeypatch.setattr(mcp_server, "_BACKTEST_HEARTBEAT_SECONDS", 30.0)
 
-    def fast_run(run_dir: str, *, byte_limit: int | None = None) -> str:
-        del run_dir, byte_limit
+    def fast_run(run_dir: str, *, roots: FileRoots, byte_limit: int | None = None) -> str:
+        del run_dir, roots, byte_limit
         return '{"status": "ok", "exit_code": 0}'
 
     monkeypatch.setattr(backtest_tool_mod, "run_backtest", fast_run)
@@ -100,8 +102,8 @@ def test_fast_run_returns_intact_with_at_most_one_report(
 def test_run_backtest_exception_propagates(
     fast_heartbeat, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def exploding_run(run_dir: str, *, byte_limit: int | None = None) -> str:
-        del run_dir, byte_limit
+    def exploding_run(run_dir: str, *, roots: FileRoots, byte_limit: int | None = None) -> str:
+        del run_dir, roots, byte_limit
         time.sleep(0.12)
         raise RuntimeError("engine boom")
 

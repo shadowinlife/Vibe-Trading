@@ -11,6 +11,7 @@ from typing import Literal, Sequence
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from src.config.accessor import get_env_config
 from src.factors.prototype import (
     FactorPrototypeRunner,
     PrototypeRunRequest,
@@ -25,7 +26,7 @@ from src.strategy_runs.control_contract import (
     FactorPrototypeSpec,
     JsonValue,
 )
-from src.tools.path_utils import safe_run_dir
+from src.tools.path_utils import FileRoots, safe_run_dir
 
 
 class _SpecDocument(BaseModel):
@@ -41,7 +42,7 @@ class _SpecDocument(BaseModel):
 
 def _run_dir(raw: str) -> Path:
     try:
-        return safe_run_dir(raw)
+        return safe_run_dir(raw, roots=FileRoots.from_config(get_env_config().api))
     except ValueError as exc:
         raise PrototypeValidationError("invalid_request") from exc
 

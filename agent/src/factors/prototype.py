@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Final
 
+from src.config.accessor import get_env_config
 from src.factors.prototype_artifacts import quality_bounds, write_merged
 from src.factors.prototype_contract import (
     ARTIFACT_FILENAMES,
@@ -37,7 +38,7 @@ from src.strategy_runs.control_contract import (
     FactorPrototypeSpec,
     JsonValue,
 )
-from src.tools.path_utils import safe_run_dir
+from src.tools.path_utils import FileRoots, safe_run_dir
 
 __all__ = [
     "FactorPrototypeRunner",
@@ -116,7 +117,7 @@ class FactorPrototypeRunner:
             PrototypeValidationError: If candidates or registry digest are invalid.
         """
         frozen = self._freeze(request.spec)
-        run_dir = safe_run_dir(str(request.run_dir))
+        run_dir = safe_run_dir(str(request.run_dir), roots=FileRoots.from_config(get_env_config().api))
         fence_run_outputs(run_dir, request.spec)
         rows = {row.candidate_id: row for row in frozen.candidates}
         ledger = PrototypeWorkLedger()

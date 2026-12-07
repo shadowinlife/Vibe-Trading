@@ -16,6 +16,7 @@ from backtest.runner import (
     _execute_stages,
     _unrecognized_config_warning,
 )
+from src.config.accessor import get_env_config
 from src.core.runner import RunResult
 from src.strategy_runs import backtest_config as bc
 from src.strategy_runs.backtest_config import (
@@ -23,6 +24,7 @@ from src.strategy_runs.backtest_config import (
     adapt_backtest_config,
 )
 from src.tools.backtest_tool import run_backtest
+from src.tools.path_utils import FileRoots
 
 
 def _neutral_config() -> dict[str, str | list[str]]:
@@ -249,7 +251,7 @@ def test_tool_accepts_valid_neutral_config_without_rewriting_frozen_bytes(
         patch("src.tools.backtest_tool.Runner") as runner_cls,
     ):
         runner_cls.return_value.execute.return_value = result
-        envelope = json.loads(run_backtest(str(run_dir)))
+        envelope = json.loads(run_backtest(str(run_dir), roots=FileRoots.from_config(get_env_config().api)))
 
     assert envelope["exit_code"] == 7
     assert "source must be one of" not in envelope["stderr"]
@@ -267,7 +269,7 @@ def test_tool_rejects_bad_chronology_before_process_start(
     _write_tool_run(run_dir, config)
 
     with patch("src.tools.backtest_tool.Runner") as runner_cls:
-        envelope = json.loads(run_backtest(str(run_dir)))
+        envelope = json.loads(run_backtest(str(run_dir), roots=FileRoots.from_config(get_env_config().api)))
 
     assert envelope["status"] == "error"
     assert envelope["error_kind"] == "invalid_config"
@@ -284,7 +286,7 @@ def test_runner_rejects_bad_chronology_before_data_fetch(
     _write_tool_run(run_dir, config)
 
     with patch("backtest.runner.fetch_data_map") as fetch, pytest.raises(SystemExit):
-        _execute_stages(run_dir, _StageProgress(run_dir))
+        _execute_stages(run_dir, _StageProgress(run_dir), roots=FileRoots.from_config(get_env_config().api))
 
     assert "start_date < end_date <= data_as_of" in capsys.readouterr().out
     fetch.assert_not_called()

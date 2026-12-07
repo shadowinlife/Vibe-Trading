@@ -10,6 +10,8 @@ import pandas as pd
 import pytest
 
 from backtest import runner
+from src.config.accessor import get_env_config
+from src.tools.path_utils import FileRoots
 
 
 def _frame() -> pd.DataFrame:
@@ -91,7 +93,11 @@ def test_frozen_loader_restores_only_whitelisted_attrs(
         },
     )
 
-    frames, loaded = load_frozen_frames(str(manifest), _frozen_config(manifest))
+    frames, loaded = load_frozen_frames(
+        str(manifest),
+        _frozen_config(manifest),
+        roots=FileRoots.from_config(get_env_config().api),
+    )
 
     assert loaded["sources"] == ["yahoo"]
     assert frames["AAPL.US"].attrs == {
@@ -109,7 +115,7 @@ def test_legacy_frozen_manifest_returns_explicit_unknown_provenance(
         tmp_path, attrs={"quote_currency": "USD", "adjustment": "raw"}
     )
 
-    result = runner.fetch_data_map(_frozen_config(manifest))
+    result = runner.fetch_data_map(_frozen_config(manifest), roots=FileRoots.from_config(get_env_config().api))
 
     assert result.data_provenance == {
         "AAPL.US": {
@@ -138,7 +144,7 @@ def test_new_frozen_manifest_returns_exact_validated_provenance(
         sources=["original-vendor"],
     )
 
-    result = runner.fetch_data_map(_frozen_config(manifest))
+    result = runner.fetch_data_map(_frozen_config(manifest), roots=FileRoots.from_config(get_env_config().api))
 
     assert result.data_provenance == {"AAPL.US": original}
 
@@ -161,7 +167,7 @@ def test_new_frozen_manifest_rejects_source_set_mismatch(
     )
 
     with pytest.raises(ValueError, match="sources"):
-        runner.fetch_data_map(_frozen_config(manifest))
+        runner.fetch_data_map(_frozen_config(manifest), roots=FileRoots.from_config(get_env_config().api))
 
 
 def test_new_frozen_manifest_rejects_provenance_adjustment_mismatch(
@@ -181,7 +187,7 @@ def test_new_frozen_manifest_rejects_provenance_adjustment_mismatch(
     )
 
     with pytest.raises(ValueError, match="adjustment"):
-        runner.fetch_data_map(_frozen_config(manifest))
+        runner.fetch_data_map(_frozen_config(manifest), roots=FileRoots.from_config(get_env_config().api))
 
 
 def test_new_frozen_manifest_rejects_frame_attrs_mismatch(
@@ -201,7 +207,7 @@ def test_new_frozen_manifest_rejects_frame_attrs_mismatch(
     )
 
     with pytest.raises(ValueError, match="attrs"):
-        runner.fetch_data_map(_frozen_config(manifest))
+        runner.fetch_data_map(_frozen_config(manifest), roots=FileRoots.from_config(get_env_config().api))
 
 
 def test_new_frozen_manifest_recomputes_caliber_warning(
@@ -224,7 +230,7 @@ def test_new_frozen_manifest_recomputes_caliber_warning(
         caliber_warning="stale warning",
     )
 
-    result = runner.fetch_data_map(_frozen_config(manifest))
+    result = runner.fetch_data_map(_frozen_config(manifest), roots=FileRoots.from_config(get_env_config().api))
 
     assert result.caliber_warning == additive_caliber_warning(
         {"AAPL.US": ("tencent", "split_dividend_additive")}
@@ -262,6 +268,6 @@ def test_new_frozen_manifest_rejects_missing_or_malformed_provenance(
     manifest = _write_frozen_snapshot(tmp_path, provenance=provenance)
 
     with pytest.raises(ValueError, match="AAPL.US") as caught:
-        runner.fetch_data_map(_frozen_config(manifest))
+        runner.fetch_data_map(_frozen_config(manifest), roots=FileRoots.from_config(get_env_config().api))
 
     assert "provenance" in str(caught.value)

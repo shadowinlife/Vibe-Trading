@@ -6,6 +6,8 @@ import pandas as pd
 import pytest
 
 from backtest import runner
+from src.config.accessor import get_env_config
+from src.tools.path_utils import FileRoots
 
 
 def _frame(federation: dict[str, object]) -> pd.DataFrame:
@@ -101,7 +103,7 @@ def test_runner_marks_federated_source_and_mixed_caliber(
     }
     _install_loader(monkeypatch, federation)
 
-    result = runner.fetch_data_map(_config())
+    result = runner.fetch_data_map(_config(), roots=FileRoots.from_config(get_env_config().api))
 
     assert result.effective_sources == ["federated"]
     entry = result.data_provenance["000001.SZ"]
@@ -122,7 +124,7 @@ def test_runner_keeps_clickhouse_only_source(
         {"mode": "clickhouse_only", "history": _history()},
     )
 
-    result = runner.fetch_data_map(_config())
+    result = runner.fetch_data_map(_config(), roots=FileRoots.from_config(get_env_config().api))
 
     entry = result.data_provenance["000001.SZ"]
     assert entry["source"] == "clickhouse"
@@ -139,7 +141,7 @@ def test_runner_realtime_only_records_network_source_and_ch_fallback(
         {"mode": "realtime_only", "realtime": _realtime()},
     )
 
-    result = runner.fetch_data_map(_config())
+    result = runner.fetch_data_map(_config(), roots=FileRoots.from_config(get_env_config().api))
 
     assert result.effective_sources == ["tencent"]
     entry = result.data_provenance["000001.SZ"]
@@ -159,7 +161,7 @@ def test_runner_realtime_only_does_not_duplicate_ch_rejection(
         reject_clickhouse=True,
     )
 
-    result = runner.fetch_data_map(_config())
+    result = runner.fetch_data_map(_config(), roots=FileRoots.from_config(get_env_config().api))
 
     assert result.data_provenance["000001.SZ"]["fallback_attempts"] == [
         {"source": "clickhouse", "reason": "source_unavailable"}
@@ -175,7 +177,7 @@ def test_runner_realtime_only_preserves_ch_fetch_failure(
         fallback_reason="clickhouse:fetch_failed",
     )
 
-    result = runner.fetch_data_map(_config())
+    result = runner.fetch_data_map(_config(), roots=FileRoots.from_config(get_env_config().api))
 
     assert result.data_provenance["000001.SZ"]["fallback_attempts"] == [
         {"source": "clickhouse", "reason": "fetch_failed"}

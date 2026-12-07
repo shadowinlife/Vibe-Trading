@@ -119,9 +119,11 @@ def apply_result(run_dir: Path, payload: Any) -> bool:
 
 def _default_backtest(run_dir: str) -> str:
     """Import and call the synchronous backtest entry point."""
+    from src.config.accessor import get_env_config
     from src.tools.backtest_tool import run_backtest
+    from src.tools.path_utils import FileRoots
 
-    return run_backtest(run_dir)
+    return run_backtest(run_dir, roots=FileRoots.from_config(get_env_config().api))
 
 
 def main(

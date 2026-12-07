@@ -101,9 +101,11 @@ def test_well_formed_call_runs_end_to_end(tmp_path, monkeypatch) -> None:
     Uses the real tool registry against synthetic CSVs. Pre-fix this raised
     ``KeyError: 'factor_csv'``; post-fix it returns ``status == "ok"`` and
     writes the analysis artifacts. The output directory is an authorized
-    write root, as every factor_analysis output directory has to be.
+    write root, and the local contract re-fences every resolved path under
+    the allowed run roots, so both roots must cover the temporary directory.
     """
     monkeypatch.setenv("VIBE_TRADING_ALLOWED_WRITE_ROOTS", str(tmp_path))
+    monkeypatch.setenv("VIBE_TRADING_ALLOWED_RUN_ROOTS", str(tmp_path))
     monkeypatch.setattr(mcp_server, "_registry", None)
     factor_csv, return_csv = _write_synthetic_csvs(tmp_path)
     output_dir = tmp_path / "out"

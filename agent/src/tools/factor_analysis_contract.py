@@ -16,8 +16,9 @@ from typing import Final, TypedDict
 
 import pandas as pd
 
+from src.config.accessor import get_env_config
 from src.tools.factor_analysis_tool import _run_native_factor_analysis
-from src.tools.path_utils import safe_run_dir
+from src.tools.path_utils import FileRoots, safe_run_dir
 
 _ARTIFACTS: Final = {
     "ic_series": "ic_series.csv",
@@ -93,7 +94,7 @@ def _fenced_absolute_path(raw: str, field: str) -> Path:
     if not candidate.is_absolute():
         raise FactorAnalysisPathError(field, "path must be absolute")
     try:
-        return safe_run_dir(raw)
+        return safe_run_dir(raw, roots=FileRoots.from_config(get_env_config().api))
     except ValueError as exc:
         raise FactorAnalysisPathError(field, str(exc)) from exc
 

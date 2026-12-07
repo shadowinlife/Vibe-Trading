@@ -73,6 +73,7 @@ class SessionAgentFactory:
         messages: list | None = None,
         include_shell_tools: bool = False,
         session_config: Optional[Dict[str, Any]] = None,
+        tool_allowlist: Optional[list[str]] = None,
     ) -> Dict[str, Any]:
         """Execute an attempt with its session-bound agent.
 
@@ -82,6 +83,8 @@ class SessionAgentFactory:
                 session recorder.
             include_shell_tools: Whether the registry may include shell tools.
             session_config: Optional session overrides and model selection.
+            tool_allowlist: Exact tool names this session may expose; empty means
+                unrestricted. Narrows the registry the agent actually receives.
 
         Returns:
             The agent result with streamed text, usage, and numeric run metrics when available.
@@ -161,6 +164,7 @@ class SessionAgentFactory:
                     background_manager=background,
                     background_scope=background_scope,
                     host_tools=list(self.host_tools.values()),
+                    tool_allowlist=frozenset(tool_allowlist) if tool_allowlist else None,
                 ),
             )
 

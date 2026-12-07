@@ -1596,7 +1596,7 @@ def main(run_dir: Path) -> None:
 
     state = RunStateStore()
     try:
-        _execute_stages(run_dir, progress)
+        _execute_stages(run_dir, progress, roots=roots)
     except BaseException as exc:
         # Every error path — a raised exception, or an error envelope followed
         # by sys.exit(1) (SystemExit) — marks the run failed with the last
@@ -1609,7 +1609,7 @@ def main(run_dir: Path) -> None:
     state.mark_success(run_dir)
 
 
-def _execute_stages(run_dir: Path, progress: _StageProgress) -> None:
+def _execute_stages(run_dir: Path, progress: _StageProgress, *, roots: FileRoots) -> None:
     """Run the config → signal → data → engine pipeline with stage marks.
 
     Extracted from :func:`main` so its failure wrapper covers every error
@@ -1620,6 +1620,7 @@ def _execute_stages(run_dir: Path, progress: _StageProgress) -> None:
     Args:
         run_dir: Validated run directory.
         progress: Stage tracker publishing ``progress.json`` snapshots.
+        roots: File-root policy bounding data-fetch fallback paths.
     """
     config_path = run_dir / "config.json"
     if not config_path.exists():

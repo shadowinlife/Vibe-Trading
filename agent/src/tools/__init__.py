@@ -442,7 +442,7 @@ def _apply_tool_allowlist(
             "tool_allowlist names are not available in the built registry: "
             + ", ".join(unknown)
         )
-    filtered = ToolRegistry()
+    filtered = ToolRegistry(policy=registry.policy)
     for module_name, reason in registry.import_failures.items():
         filtered.record_import_failure(module_name, reason)
     for tool_name, reason in registry.registration_failures.items():

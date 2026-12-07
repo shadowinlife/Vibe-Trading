@@ -60,6 +60,7 @@ class AttemptRunner:
                 attempt, messages=messages,
                 include_shell_tools=include_shell_tools,
                 session_config=dict(session.config),
+                tool_allowlist=session.tool_allowlist,
             )
             self._commit_result(attempt, result, started_at, wall_started_at)
             self.thread_events.sync(session.session_id)

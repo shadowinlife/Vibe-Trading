@@ -290,6 +290,8 @@ def test_failed_tool_call_is_visible_without_becoming_evidence(tmp_path, monkeyp
 
 
 def test_files_written_by_other_tools_reach_the_consumer(tmp_path, monkeypatch):
+    monkeypatch.setenv("VIBE_TRADING_ALLOWED_RUN_ROOTS", str(tmp_path))
+    monkeypatch.setenv("VIBE_TRADING_ALLOWED_WRITE_ROOTS", str(tmp_path))
     workspace = node.agent_artifact_dir(tmp_path, "analyst", "p")
     rng = np.random.default_rng(0)
     dates = pd.date_range("2026-01-01", periods=30)
@@ -321,6 +323,8 @@ def test_failed_factor_tool_outputs_are_not_handed_downstream(tmp_path, monkeypa
         tmp_path: Isolated swarm run.
         monkeypatch: Scripted provider fixture.
     """
+    monkeypatch.setenv("VIBE_TRADING_ALLOWED_RUN_ROOTS", str(tmp_path))
+    monkeypatch.setenv("VIBE_TRADING_ALLOWED_WRITE_ROOTS", str(tmp_path))
     factor = ",A,B,C,D,E\n2026-01-01,1,2,3,4,5\n"
     returns = ",A,B,C,D,E\n2026-01-01,.01,.02,.03,.04,.05\n"
     source = _produce(

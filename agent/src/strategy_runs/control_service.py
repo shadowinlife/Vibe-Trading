@@ -21,6 +21,7 @@ from typing import Final, Literal, assert_never
 
 from pydantic import ValidationError
 
+from src.config.accessor import get_env_config
 from src.factors.prototype_result import (
     PrototypeResultIdentity,
     valid_prototype_progress,
@@ -43,7 +44,7 @@ from src.strategy_runs.control_store import (
 )
 from src.strategy_runs.store import RunRow, StrategyRunStore
 from src.tools.backtest_summary import try_build_backtest_summary
-from src.tools.path_utils import safe_run_dir
+from src.tools.path_utils import FileRoots, safe_run_dir
 
 __all__ = [
     "ControlProjectionError",
@@ -258,7 +259,7 @@ class ExecutionControlService:
         if row.run_dir is None:
             return _unavailable_result(status)
         try:
-            run_dir = safe_run_dir(row.run_dir)
+            run_dir = safe_run_dir(row.run_dir, roots=FileRoots.from_config(get_env_config().api))
             worker_path = (run_dir / "result.json").resolve()
             progress_path = (run_dir / "progress.json").resolve()
             if not worker_path.is_relative_to(
@@ -478,7 +479,7 @@ def _factor_batch_status(row: DispatchRow) -> str | None:
     if identity is None or row.run_dir is None:
         return None
     try:
-        run_dir = safe_run_dir(row.run_dir)
+        run_dir = safe_run_dir(row.run_dir, roots=FileRoots.from_config(get_env_config().api))
         result_path = (run_dir / "result.json").resolve()
         if not result_path.is_relative_to(run_dir):
             return None
