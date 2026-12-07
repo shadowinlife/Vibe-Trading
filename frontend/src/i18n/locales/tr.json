@@ -15,7 +15,7 @@
     "shannon": "Portföy analizi (Shannon)"
   },
   "app": {
-    "version": "v0.1.19"
+    "version": "v0.1.20"
   },
   "charts": {
     "noPriceData": "Bu sembol için henüz fiyat verisi yok",
@@ -51,7 +51,6 @@
     "mainNavigation": "Ana gezinme",
     "about": "Hakkında",
     "sessionsLoadFailed": "Konuşmalar yüklenemiyor.",
-    "pixelOffice": "Piksel Ofis",
     "paperTrading": "Sanal işlem",
     "researchArtifacts": "Araştırma çıktıları",
     "researchLab": "Araştırma laboratuvarı",
@@ -1546,11 +1545,8 @@
     "volatility": "Oynaklık",
     "winRate": "Kazanma oranı",
     "profitFactor": "Kâr faktörü",
-    "avgWin": "Ortalama kazanç",
-    "avgLoss": "Ortalama zarar",
     "trades": "İşlemler",
     "maxConsecLosses": "En fazla ardışık zarar",
-    "exposureTime": "Piyasada kalma süresi",
     "avgHoldingPeriod": "Ortalama elde tutma süresi",
     "better": "Daha iyi",
     "worse": "Daha kötü",
@@ -1837,6 +1833,7 @@
     "rankBy": "Sıralama ölçütü",
     "pickAtLeast2": "En az iki alfa seçin.",
     "enterAtLeast2": "Karşılaştırmak için en az iki farklı alfa kimliği girin.",
+    "universeNotOffered": "Sunucu {{universe}} varlık evrenini sunmuyor. Başka bir evren seçin.",
     "winner": "Birinci",
     "compared": "karşılaştırıldı",
     "rankedBy": "sıralama ölçütü",
@@ -1909,7 +1906,6 @@
     "selectAlphaForCompare": "{{id}} alfasını karşılaştırmak için seç",
     "failedToLoadAlpha": "Alfa yüklenemedi",
     "failedToStartBench": "Değerlendirme başlatılamadı",
-    "singleAssetHint": "{{message}} Anlamlı bir kesitsel IC için `sp500` veya `csi300` deneyin.",
     "benchStreamError": "Değerlendirme akışı hatası",
     "job": "İş {{id}}…",
     "compareStreamError": "Karşılaştırma akışı hatası",
@@ -2541,7 +2537,6 @@
       "scheduled": "Bir araştırma görevini zamanlayarak tekrarlayın.",
       "runtime": "Aracı kurum bağlantılarını ve işlem çalışma durumunu kontrol edin.",
       "settings": "Modelleri, veri kaynaklarını ve aracı kurum bağlantılarını yapılandırın.",
-      "pixelOffice": "Araştırma görevlerini planlayın ve atayın. Atama yürütmeyi başlatmaz; rütbeler yalnızca etikettir ve işlem yetkisi vermez.",
       "paperTrading": "Günlük işlemleri sanal fonlarla deneyin. Aracı kuruma emir gönderilmez. Sonuçlar nakit temettüleri içermez ve toplam getiriyi göstermez.",
       "researchArtifacts": "Kanıta dayalı analizleri oturumlar arasında kaydedin ve yeniden kullanın.",
       "researchLab": "Maliyetleri, sabitlenmiş örneklem dışı parametreleri, faktör tanımlarını ve kaydedilmiş kanıtları sınayın.",
@@ -2557,7 +2552,6 @@
       "scheduled": "Araştırma talimatını girin, sıklığını seçip kaydedin. Çalıştırma için yerel zamanlayıcı etkin olmalıdır; gönderim için de yapılandırılmış bir kanal gerekir.",
       "runtime": "Önce Ayarlar veya Portföy’de bir aracı kurum bağlantısı kurun. Kullanılabilir işlemler, kurumun yeteneklerine ve verdiğiniz yetkiye bağlıdır.",
       "settings": "Başlamak için bir model yapılandırın. Gerektikçe veri kaynakları veya aracı kurum bağlantıları ekleyin; kamuya açık piyasa araştırması için aracı kurum hesabı gerekmez.",
-      "pixelOffice": "Araştırma görevlerini planlayın ve atayın. Atama yürütmeyi başlatmaz; rütbeler yalnızca etikettir ve işlem yetkisi vermez.",
       "paperTrading": "Yalnızca tamamlanmış günlük mumlar işlenir. Stratejiler önceki günleri okur ve işlem gününün kapanışında gerçekleşir. Normal kapanıştan 30 dakika sonrasını bekleyin; otomatik çalıştırma planlanmaz.",
       "researchArtifacts": "Önceki analizleri arayın, herhangi bir revizyonu açın veya yeni kanıtla bağlantılı revizyon oluşturun. Eski sonuçlar değişmez.",
       "researchLab": "Maliyetleri, sabitlenmiş örneklem dışı parametreleri, faktör tanımlarını ve kaydedilmiş kanıtları sınayın.",
@@ -2595,7 +2589,7 @@
     "ready_tushare_ready": "Tushare yapılandırılmış. CSI 300 ayrıca günlük veri, düzeltme faktörü ve tarihsel bileşen izinleri gerektirir.",
     "ready_tushare_token_missing": "CSI 300 için Tushare belirteci ve veri izinleri gerekir. Ayarlar’da yapılandırın veya S&P 500 kullanın.",
     "ready_tushare_dependency_missing": "Tushare bağımlılığını yükleyin veya S&P 500 kullanın.",
-    "ready_single_asset": "BTC-USDT tek bir varlıktır; kesitsel IC bir hisse evreni gerektirir. CSI 300 veya S&P 500 seçin.",
+    "ready_single_asset": "{{universe}} tek bir varlıktır; kesitsel IC bir hisse evreni gerektirir. Bir hisse evreni seçin.",
     "stage_loading_data": "Hisse evreni ve fiyat geçmişi yükleniyor…",
     "stage_preparing_returns": "İleri dönem getiriler hazırlanıyor…",
     "stage_computing": "Faktör puanları hesaplanıyor…",
@@ -2647,41 +2641,6 @@
     "preview": "Test başarılı: {{preview}}",
     "error": "Sağlayıcı testi başarısız: {{error}}",
     "waiting": "Sağlayıcı normalden uzun sürüyor ({{seconds}} sn). İstek sunucu zaman aşımına kadar devam edecek."
-  },
-  "pixelOffice": {
-    "title": "Piksel Ofis",
-    "description": "Araştırma görevlerini planlayın ve atayın. Atama yürütmeyi başlatmaz; rütbeler yalnızca etikettir ve işlem yetkisi vermez.",
-    "refresh": "Yenile",
-    "loading": "Ofis yükleniyor…",
-    "unavailable": "Ofis kullanılamıyor. Yenilemeyi deneyin.",
-    "floor": "Ofis alanı",
-    "taskCount": "Açık görevler: {{count}}",
-    "board": "Görev panosu",
-    "empty": "Henüz görev yok.",
-    "assignee": "Sorumlu",
-    "unassigned": "Atanmamış",
-    "result": "Tamamlama sonucu",
-    "complete": "Tamamlanmayı kaydet",
-    "create": "Görev oluştur",
-    "taskTitle": "Görev başlığı",
-    "instructions": "Talimatlar",
-    "priority": "Öncelik",
-    "ranksTitle": "Organizasyon rütbeleri",
-    "priorities": {
-      "low": "Düşük",
-      "normal": "Normal",
-      "high": "Yüksek"
-    },
-    "statuses": {
-      "queued": "Sırada",
-      "assigned": "Atanmış",
-      "completed": "Tamamlanmış"
-    },
-    "ranks": {
-      "Operator": "Üye",
-      "Senior": "Kıdemli",
-      "Lead": "Lider"
-    }
   },
   "runnerBudget": {
     "unavailable": "Model harcama durumu okunamıyor.",

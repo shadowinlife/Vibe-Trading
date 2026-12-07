@@ -130,12 +130,18 @@ def leg_iv(S: float, K: float, base_iv: float, skew: float, curvature: float) ->
 def _time_until_expiry(
     expiry: pd.Timestamp, current_date: pd.Timestamp, calendar_tz: Any = None,
 ) -> pd.Timedelta:
-    """Use local calendar time for unzoned expiries, instants for zoned ones."""
+    """Use local calendar time for unzoned expiries, instants for zoned ones.
+
+    An unzoned bar time is local calendar time: against a zoned expiry it is
+    placed in ``calendar_tz`` (or the expiry's own zone when none is given).
+    """
     current_date = pd.Timestamp(current_date)
     if expiry.tz is None:
         if calendar_tz is not None and current_date.tz is not None:
             current_date = current_date.tz_convert(calendar_tz)
         current_date = current_date.tz_localize(None)
+    elif current_date.tz is None:
+        current_date = current_date.tz_localize(calendar_tz if calendar_tz is not None else expiry.tz)
     return expiry - current_date
 
 
@@ -661,10 +667,17 @@ def run_options_backtest(
     pd.DataFrame(greeks_records).to_csv(out / "greeks.csv", index=False)
     pd.DataFrame([metrics]).to_csv(out / "metrics.csv", index=False)
 
+    from backtest.frozen import serialize_calendar_timezone
     from backtest.run_card import write_run_card
     card_warnings = list(config.get("content_filter_warnings") or [])
     if config.get("_run_card_caliber_warning"):
         card_warnings.append(config["_run_card_caliber_warning"])
+
+    calendar_timezones = {
+        f"artifacts/ohlcv_{code}.csv": serialize_calendar_timezone(frame.index.tz)
+        for code, frame in data_map.items()
+        if frame.index.tz is not None
+    }
     write_run_card(
         run_dir,
         config,
@@ -673,6 +686,8 @@ def run_options_backtest(
         data_provenance=config.get("_run_card_data_provenance"),
         strategy_path=run_dir / "code" / "signal_engine.py",
         warnings=card_warnings or None,
+        calendar_timezones={path: zone for path, zone in calendar_timezones.items() if zone is not None},
+        unsupported_calendar_timezones=[path for path, zone in calendar_timezones.items() if zone is None],
         tool_traces=[
             {
                 "tool": "backtest",

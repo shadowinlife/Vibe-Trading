@@ -198,8 +198,6 @@ agent/tests/artifacts/
 
 /custom-llm-providers.json
 
-/pixel-office.sqlite3
-/pixel-office.sqlite3-*
 /strategy_runs.sqlite3
 /strategy_runs.sqlite3-*
 

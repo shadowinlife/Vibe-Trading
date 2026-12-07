@@ -13,15 +13,6 @@ vibe-trading alpha bench --zoo gtja191 --universe csi300 --period 2018-2025 --to
 
 For a trade journal, [attach the broker export or pass its uploaded path](#upload--analyze-documents).
 
-### Pixel Office management
-
-Open **Pixel Office** from the feature menu to plan and assign research tasks.
-The Web page, `vibe-trading office` CLI and `pixel_office` agent tool share one
-SQLite task board under your runtime directory. Assignment does not start
-execution; organizational ranks grant no trading permissions. Record the actual
-result when completing a task. See [Pixel Office](../pixel-office/README.md) for CLI
-and API examples.
-
 ## 🧪 Research Workflow
 
 Most runs follow the same evidence path: route the request, load the right market context, execute tools, validate outputs, and keep the artifacts inspectable.
@@ -325,4 +316,4 @@ For example, if the printed path ends in `uploads/012345abcdef.csv`, use the fol
 vibe-trading run -p "Read uploads/012345abcdef.csv, profile my trading behavior and compare it with my shadow strategy."
 ```
 
-For an earnings report, upload the PDF and use its returned path in the same way. Quoted figures are checked against the source document.
+For an earnings report, upload the PDF and use its returned path in the same way. Figures quoted in the answer are not checked against the document automatically, so compare the numbers you rely on with the file.

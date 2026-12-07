@@ -282,7 +282,16 @@ class BacktestConfigSchema(BaseModel):
             raise ValueError(
                 "rebalance_mask requires position_adjustment='rebalance'"
             )
-        if pd.Timestamp(self.start_date) > pd.Timestamp(self.end_date):
+        start, end = pd.Timestamp(self.start_date), pd.Timestamp(self.end_date)
+        if (start.tz is None) != (end.tz is None):
+            date_bound = self.start_date if start.tz is None else self.end_date
+            if self.frozen_data_manifest and re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_bound):
+                # A calendar date is relative to the frozen frame's source timezone,
+                # which is not necessarily the UTC offset on the exact timestamp.
+                # The frozen loader slices in that calendar and rejects empty windows.
+                return self
+            raise ValueError("start_date and end_date must both have timezones when using timed bounds")
+        if start > end:
             raise ValueError(
                 f"start_date ({self.start_date}) must be <= end_date ({self.end_date})"
             )
@@ -2051,7 +2060,7 @@ def _select_market_engine(source: str, config: dict, codes: List[str]):
             market = _detect_submarket(codes)
             return GlobalEquityEngine(config, market=market)
         # A-shares need the same treatment. Every branchless source that serves
-        # them -- local, tencent, eastmoney, baostock, mootdx, sina -- used to
+        # them -- local, tencent, eastmoney, baostock, sina -- used to
         # land here and fall through to the crypto default, which applies none
         # of the A-share rules (stamp tax, T+1, price limits, 100-share lots)
         # and does charge an 8-hourly perpetual funding fee against the
@@ -2391,7 +2400,10 @@ def fetch_data_map(config: dict, *, roots: FileRoots) -> DataFetchResult:
             frames,
             list(frames),
             config.get("source", "auto"),
-            _AutoLoader(frames, name="local", benchmark_input=reference),
+            _AutoLoader(
+                frames, name="local", benchmark_input=reference,
+                calendar_timezone_groups=manifest.get("calendar_timezone_groups"),
+            ),
             manifest.get("sources", [config.get("source", "auto")]),
             caliber_warning,
             data_provenance=data_provenance,
@@ -2689,6 +2701,7 @@ class _AutoLoader:
         name: str | None = None,
         *,
         benchmark_input: "FrozenBenchmarkInput | None" = None,
+        calendar_timezone_groups: dict | None = None,
     ) -> None:
         """Wrap a fetched snapshot.
 
@@ -2699,10 +2712,12 @@ class _AutoLoader:
             name: Source name of ``inner``. When ``None`` the adapter exposes no
                 ``name``: a bare snapshot does not stand for any one source.
             benchmark_input: Optional separate reference, never returned by fetch.
+            calendar_timezone_groups: Original timezone equality groups for a frozen snapshot.
         """
         self._data = data_map
         self._inner = inner
         self.benchmark_input = benchmark_input
+        self.calendar_timezone_groups = calendar_timezone_groups
         if name is not None:
             self.name = name
 

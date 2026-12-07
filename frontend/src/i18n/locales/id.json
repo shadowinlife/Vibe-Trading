@@ -15,7 +15,7 @@
     "shannon": "Diagnosis portofolio (Shannon)"
   },
   "app": {
-    "version": "v0.1.19"
+    "version": "v0.1.20"
   },
   "charts": {
     "noPriceData": "Belum ada data harga untuk simbol ini",
@@ -44,7 +44,6 @@
       "scheduled": "Ulangi tugas riset sesuai jadwal.",
       "runtime": "Periksa koneksi broker dan status pelaksanaan perdagangan.",
       "settings": "Atur model, sumber data, dan koneksi broker.",
-      "pixelOffice": "Rencanakan dan tugaskan riset. Penugasan tidak memulai eksekusi; pangkat hanya label dan tidak memberikan izin transaksi.",
       "paperTrading": "Uji transaksi harian dengan dana virtual. Tidak ada pesanan yang dikirim ke broker. Hasil tidak mencakup dividen tunai dan bukan imbal hasil total.",
       "researchArtifacts": "Simpan dan gunakan kembali analisis berbasis bukti antarsesi.",
       "researchLab": "Periksa biaya, parameter terkunci di luar sampel, rumus faktor, dan bukti tersimpan.",
@@ -60,7 +59,6 @@
       "scheduled": "Isi instruksi riset, pilih frekuensi, dan simpan. Penjadwal lokal harus diaktifkan agar tugas berjalan; pengiriman juga memerlukan kanal yang telah diatur.",
       "runtime": "Atur koneksi broker di Pengaturan atau Portofolio terlebih dahulu. Tindakan perdagangan yang tersedia bergantung pada kemampuan broker dan otorisasi Anda.",
       "settings": "Atur model untuk memulai. Tambahkan data atau koneksi broker sesuai kebutuhan; riset data pasar publik tidak memerlukan akun broker.",
-      "pixelOffice": "Rencanakan dan tugaskan riset. Penugasan tidak memulai eksekusi; pangkat hanya label dan tidak memberikan izin transaksi.",
       "paperTrading": "Hanya candle harian yang selesai dapat diproses. Strategi membaca hari sebelumnya dan dieksekusi pada penutupan hari eksekusi. Tunggu 30 menit setelah penutupan reguler; tidak ada eksekusi otomatis yang dijadwalkan.",
       "researchArtifacts": "Cari analisis sebelumnya, buka revisi apa pun, atau buat revisi tertaut dengan bukti baru. Kesimpulan lama tetap tidak berubah.",
       "researchLab": "Periksa biaya, parameter terkunci di luar sampel, rumus faktor, dan bukti tersimpan.",
@@ -96,7 +94,6 @@
     "mainNavigation": "Navigasi utama",
     "about": "Tentang",
     "sessionsLoadFailed": "Percakapan tidak dapat dimuat.",
-    "pixelOffice": "Kantor piksel",
     "paperTrading": "Trading simulasi",
     "researchArtifacts": "Artefak riset",
     "researchLab": "Laboratorium riset",
@@ -1591,11 +1588,8 @@
     "volatility": "Volatilitas",
     "winRate": "Win Rate",
     "profitFactor": "Profit Factor",
-    "avgWin": "Rata-rata Keuntungan",
-    "avgLoss": "Rata-rata Kerugian",
     "trades": "Trade",
     "maxConsecLosses": "Maks. Kerugian Beruntun",
-    "exposureTime": "Waktu Eksposur",
     "avgHoldingPeriod": "Rata-rata Periode Holding",
     "better": "Lebih baik",
     "worse": "Lebih buruk",
@@ -1882,6 +1876,7 @@
     "rankBy": "Urutkan berdasarkan",
     "pickAtLeast2": "Pilih setidaknya 2 alpha.",
     "enterAtLeast2": "Masukkan setidaknya 2 ID alpha berbeda untuk dibandingkan.",
+    "universeNotOffered": "Server tidak menyediakan universe {{universe}}. Pilih universe lain.",
     "winner": "Pemenang",
     "compared": "dibandingkan",
     "rankedBy": "diurutkan berdasarkan",
@@ -1954,7 +1949,6 @@
     "selectAlphaForCompare": "Pilih {{id}} untuk dibandingkan",
     "failedToLoadAlpha": "Gagal memuat alpha",
     "failedToStartBench": "Gagal memulai bench",
-    "singleAssetHint": "{{message}} Coba `sp500` atau `csi300` untuk IC cross-sectional yang bermakna.",
     "benchStreamError": "Error stream bench",
     "job": "Job {{id}}…",
     "compareStreamError": "Error stream perbandingan",
@@ -2595,7 +2589,7 @@
     "ready_tushare_ready": "Tushare dikonfigurasi. CSI 300 juga memerlukan izin harga harian, penyesuaian, dan anggota indeks historis.",
     "ready_tushare_token_missing": "CSI 300 memerlukan token Tushare dan izin data. Atur di Pengaturan atau pilih S&P 500.",
     "ready_tushare_dependency_missing": "Instal Tushare atau pilih S&P 500.",
-    "ready_single_asset": "BTC-USDT hanya satu aset; IC lintas aset memerlukan semesta saham. Pilih CSI 300 atau S&P 500.",
+    "ready_single_asset": "{{universe}} hanya satu aset; IC lintas aset memerlukan semesta saham. Pilih salah satu semesta saham.",
     "stage_loading_data": "Memuat semesta dan riwayat harga…",
     "stage_preparing_returns": "Menyiapkan imbal hasil mendatang…",
     "stage_computing": "Menghitung skor faktor…",
@@ -2647,41 +2641,6 @@
     "preview": "Pengujian berhasil: {{preview}}",
     "error": "Pengujian penyedia gagal: {{error}}",
     "waiting": "Penyedia membutuhkan waktu lebih lama dari biasanya ({{seconds}} dtk). Permintaan berlanjut hingga batas waktu server."
-  },
-  "pixelOffice": {
-    "title": "Kantor piksel",
-    "description": "Rencanakan dan tugaskan riset. Penugasan tidak memulai eksekusi; pangkat hanya label dan tidak memberikan izin transaksi.",
-    "refresh": "Muat ulang",
-    "loading": "Memuat kantor…",
-    "unavailable": "Kantor tidak tersedia. Coba muat ulang.",
-    "floor": "Area kantor",
-    "taskCount": "Tugas terbuka: {{count}}",
-    "board": "Papan tugas",
-    "empty": "Belum ada tugas.",
-    "assignee": "Penanggung jawab",
-    "unassigned": "Belum ditugaskan",
-    "result": "Hasil penyelesaian",
-    "complete": "Catat penyelesaian",
-    "create": "Buat tugas",
-    "taskTitle": "Judul tugas",
-    "instructions": "Instruksi",
-    "priority": "Prioritas",
-    "ranksTitle": "Pangkat organisasi",
-    "priorities": {
-      "low": "Rendah",
-      "normal": "Normal",
-      "high": "Tinggi"
-    },
-    "statuses": {
-      "queued": "Mengantre",
-      "assigned": "Ditugaskan",
-      "completed": "Selesai"
-    },
-    "ranks": {
-      "Operator": "Anggota",
-      "Senior": "Senior",
-      "Lead": "Pemimpin"
-    }
   },
   "runnerBudget": {
     "unavailable": "Status biaya model tidak tersedia.",

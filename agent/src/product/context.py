@@ -17,7 +17,7 @@ from src.agent.tools import ToolRegistry
 from src.data_gateway.guidance import DATA_ACCESS_POLICY
 
 if TYPE_CHECKING:
-    from src.memory.persistent import PersistentMemory
+    from src.memory.persistent import MemoryEntry, PersistentMemory
 
 logger = logging.getLogger(__name__)
 
@@ -150,6 +150,31 @@ _MEMORY_SECTION = """
 """
 
 
+def skill_catalog_budget() -> int:
+    """Size the skill catalog to the configured model's context window.
+
+    Uses the same window resolution as compaction (environment override,
+    ``context_windows.json``, then the default), capped by
+    ``VIBE_TRADING_CONTEXT_MAX_TOKENS``, times ``budget_window_fraction`` from
+    ``src/product/skill_catalog.json``.
+
+    Returns:
+        Estimated-token ceiling for the rendered skill catalog.
+    """
+    from src.config.accessor import get_env_config
+    from src.product.resources.skills import catalog_policy
+    from src.session.context_budget import resolve_window
+
+    cfg = get_env_config()
+    window, _ = resolve_window(
+        cfg.llm.langchain_provider.strip().lower() or "openai",
+        cfg.llm.langchain_model_name or "",
+        env_window=cfg.agent_tuning.vibe_trading_context_window,
+    )
+    effective = min(window, cfg.agent_tuning.vibe_trading_context_max_tokens)
+    return int(effective * catalog_policy()["budget_window_fraction"])
+
+
 class ContextBuilder:
     """Build message context for AgentRuntime.
 
@@ -210,11 +235,22 @@ class ContextBuilder:
 
         return _SYSTEM_PROMPT.format(
             tool_descriptions=tool_discovery,
-            skill_descriptions=self.skills_loader.get_descriptions(),
+            skill_descriptions=self.skills_loader.get_descriptions(skill_catalog_budget()),
             memory_section=memory_section,
             user_instructions=build_instruction_block(self.instruction_launch_dir),
             strategy_discovery_routing=routing,
         )
+
+    def _track_recall_access(
+        self, user_message: str, previews: list[tuple[MemoryEntry, str]]
+    ) -> None:
+        """Record access using the exact memory previews supplied to the model."""
+        from src.memory.lifecycle import MemoryLifecycle
+
+        try:
+            MemoryLifecycle(self._persistent_memory).track_prompt_recalls(user_message, previews)
+        except Exception as exc:
+            logger.debug("Auto-recall access tracking failed: %s", exc)
 
     def build_messages(self, user_message: str, history: Optional[list[ModelMessage]] = None) -> list[ModelMessage]:
         """Put volatile workspace state and memory recall in the user message to preserve the prompt cache.
@@ -237,7 +273,9 @@ class ContextBuilder:
             try:
                 recalls = self._persistent_memory.find_relevant(user_message, max_results=3)
                 if recalls:
-                    lines = [f"- **{r.title}** ({r.memory_type}): {r.body[:500]}" for r in recalls]
+                    previews = [(entry, entry.body[:500]) for entry in recalls]
+                    lines = [f"- **{entry.title}** ({entry.memory_type}): {preview}" for entry, preview in previews]
+                    self._track_recall_access(user_message, previews)
                     recall_block = "\n".join(lines)
                     enriched = (
                         f"<recalled-memories>\n{recall_block}\n</recalled-memories>\n\n"

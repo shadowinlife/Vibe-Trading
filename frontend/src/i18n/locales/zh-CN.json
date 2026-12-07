@@ -15,7 +15,7 @@
     "shannon": "持仓诊断（香农）"
   },
   "app": {
-    "version": "v0.1.19"
+    "version": "v0.1.20"
   },
   "navigation": {
     "menu": "浏览功能",
@@ -38,7 +38,6 @@
       "scheduled": "按指定时间重复执行研究任务。",
       "runtime": "查看券商连接和交易运行状态。",
       "settings": "配置模型、数据源和券商连接。",
-      "pixelOffice": "规划和分配研究任务。分配任务不会启动执行；职级只是标签，不授予交易权限。",
       "paperTrading": "使用模拟资金测试每日交易，不向券商发送订单。结果不含现金分红，不代表总回报。",
       "researchArtifacts": "跨会话保存并复用有证据支持的分析。",
       "researchLab": "检验交易成本、锁定参数的样本外表现、因子定义和已保存的研究证据。",
@@ -54,7 +53,6 @@
       "scheduled": "填写研究指令、选择执行频率并保存。任务执行需要启用本地调度服务；推送结果还需配置投递渠道。",
       "runtime": "先在设置或持仓页配置券商连接。可用的交易操作取决于该券商的能力和你的授权。",
       "settings": "初次使用先配置模型。按任务需要添加数据源或券商连接；研究公开行情无需连接券商账户。",
-      "pixelOffice": "规划和分配研究任务。分配任务不会启动执行；职级只是标签，不授予交易权限。",
       "paperTrading": "仅结算已完成的日线。策略只读取此前数据，在执行日收盘价成交。请等正常收市后 30 分钟；不会自动安排后台执行。",
       "researchArtifacts": "搜索历史分析，展开任意修订，或添加新证据创建关联修订。旧结论保持不变。",
       "researchLab": "检验交易成本、锁定参数的样本外表现、因子定义和已保存的研究证据。",
@@ -90,7 +88,6 @@
     "mainNavigation": "主导航",
     "about": "关于",
     "sessionsLoadFailed": "无法加载会话。",
-    "pixelOffice": "像素办公室",
     "paperTrading": "模拟交易",
     "researchArtifacts": "研究资料",
     "researchLab": "研究实验室",
@@ -1585,11 +1582,8 @@
     "volatility": "波动率",
     "winRate": "胜率",
     "profitFactor": "盈亏比",
-    "avgWin": "平均盈利",
-    "avgLoss": "平均亏损",
     "trades": "交易次数",
     "maxConsecLosses": "最大连续亏损",
-    "exposureTime": "持仓时间",
     "avgHoldingPeriod": "平均持仓天数",
     "better": "表现更优",
     "worse": "表现更差",
@@ -1876,6 +1870,7 @@
     "rankBy": "排序依据",
     "pickAtLeast2": "请至少选择 2 个 Alpha。",
     "enterAtLeast2": "请输入至少 2 个不同的 Alpha ID 进行对比。",
+    "universeNotOffered": "服务器未提供 {{universe}} 标的池，请选择其他标的池。",
     "winner": "优胜者",
     "compared": "已比较",
     "rankedBy": "排名依据",
@@ -1948,7 +1943,6 @@
     "selectAlphaForCompare": "选择 {{id}} 用于对比",
     "failedToLoadAlpha": "加载 Alpha 失败",
     "failedToStartBench": "启动基准测试失败",
-    "singleAssetHint": "{{message}} 请尝试使用 `sp500` 或 `csi300`，以获得有意义的横截面 IC。",
     "benchStreamError": "基准测试数据流错误",
     "job": "任务 {{id}}…",
     "compareStreamError": "对比数据流错误",
@@ -2595,7 +2589,7 @@
     "ready_tushare_ready": "已配置 Tushare；沪深 300 还需要日线、复权因子及历史成分股权限。",
     "ready_tushare_token_missing": "沪深 300 需要 Tushare token 和数据权限。请在设置中配置，或选择标普 500。",
     "ready_tushare_dependency_missing": "请安装 Tushare 依赖，或选择标普 500。",
-    "ready_single_asset": "BTC-USDT 只有一个标的，横截面 IC 需要股票池。请选择沪深 300 或标普 500。",
+    "ready_single_asset": "{{universe}} 只有一个标的，横截面 IC 需要股票池。请选择一个股票池。",
     "stage_loading_data": "加载股票池和历史行情…",
     "stage_preparing_returns": "准备未来收益率…",
     "stage_computing": "计算因子得分…",
@@ -2647,41 +2641,6 @@
     "preview": "测试通过：{{preview}}",
     "error": "服务商测试失败：{{error}}",
     "waiting": "服务商响应较慢（{{seconds}} 秒）。请求将继续等待，直到服务器超时。"
-  },
-  "pixelOffice": {
-    "title": "像素办公室",
-    "description": "规划和分配研究任务。分配任务不会启动执行；职级只是标签，不授予交易权限。",
-    "refresh": "刷新",
-    "loading": "正在加载办公室…",
-    "unavailable": "办公室不可用，请刷新重试。",
-    "floor": "办公区",
-    "taskCount": "未完成任务：{{count}}",
-    "board": "任务板",
-    "empty": "暂无任务。",
-    "assignee": "负责人",
-    "unassigned": "未分配",
-    "result": "完成结果",
-    "complete": "记录完成",
-    "create": "创建任务",
-    "taskTitle": "任务标题",
-    "instructions": "任务说明",
-    "priority": "优先级",
-    "ranksTitle": "组织职级",
-    "priorities": {
-      "low": "低",
-      "normal": "普通",
-      "high": "高"
-    },
-    "statuses": {
-      "queued": "待分配",
-      "assigned": "已分配",
-      "completed": "已完成"
-    },
-    "ranks": {
-      "Operator": "成员",
-      "Senior": "资深成员",
-      "Lead": "负责人"
-    }
   },
   "runnerBudget": {
     "unavailable": "无法读取模型费用状态。",

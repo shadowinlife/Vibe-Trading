@@ -17,11 +17,9 @@ from src.tools.alpha_bench_contract import (
     build_frozen_frames,
     validate_frozen_bench_spec,
 )
-from src.tools.alpha_bench_tool import (
-    _compute_forward_returns,
-    _prepare_bench_panel,
-    _wide_from_fetched,
-)
+from src.factors.universes._panel import wide_from_fetched
+from src.factors.universes.registry import enrich_panel
+from src.tools.alpha_bench_tool import _compute_forward_returns
 
 
 def _load_symbols(
@@ -51,7 +49,7 @@ def _load_symbols(
     fetched = {
         code: frame for code, frame in response.items() if not code.startswith("_")
     }
-    return _wide_from_fetched(fetched, include_amount=False)
+    return wide_from_fetched(fetched, include_amount=False)
 
 
 def _insufficient_frames(reason: str) -> FrozenFrames:
@@ -178,12 +176,13 @@ def run_frozen_bench(payload: Mapping[str, Any]) -> dict[str, Any]:
         return {"status": "error", "error": str(exc)}
 
     try:
-        panel = _prepare_bench_panel(
+        panel = enrich_panel(
             registry,
             [spec.candidate_id],
             panel,
-            universe="explicit",
-            period=f"{spec.start_date}:{spec.end_date}",
+            "explicit",
+            str(spec.start_date),
+            str(spec.end_date),
         )
         forward = _compute_forward_returns(panel, horizon=spec.horizon)
         factor = registry.compute(spec.candidate_id, panel)

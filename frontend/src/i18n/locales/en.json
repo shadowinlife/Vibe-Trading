@@ -15,7 +15,7 @@
     "shannon": "Portfolio diagnosis (Shannon)"
   },
   "app": {
-    "version": "v0.1.19"
+    "version": "v0.1.20"
   },
   "charts": {
     "noPriceData": "No price data for this symbol yet",
@@ -45,7 +45,6 @@
       "scheduled": "Repeat a research task on a schedule.",
       "runtime": "Check broker connections and trading runtime status.",
       "settings": "Configure models, data sources, and broker connections.",
-      "pixelOffice": "Plan and assign research tasks. Assignment does not start execution; ranks are labels and grant no trading permissions.",
       "paperTrading": "Test daily trades with simulated funds. No broker orders are sent. Results exclude cash dividends and are not a total-return record.",
       "researchLab": "Test trading costs, frozen out-of-sample parameters, factor definitions and saved research evidence.",
       "strategies": "Review strategies fixed as replayable specifications, with their evidence and what still blocks them.",
@@ -61,7 +60,6 @@
       "scheduled": "Enter a research instruction, choose its cadence, and save. The local scheduler must be enabled for jobs to run; delivery also needs a configured channel.",
       "runtime": "Configure a broker connection in Settings or Portfolio first. Available trading actions depend on that broker's capabilities and your authorization.",
       "settings": "Configure a model to start. Add data sources or broker connections as your task needs them; public-market research does not require a broker account.",
-      "pixelOffice": "Plan and assign research tasks. Assignment does not start execution; ranks are labels and grant no trading permissions.",
       "paperTrading": "Only completed daily bars can settle. Strategies see prior days only and fill at the execution day’s close. Wait until 30 minutes after the regular market close; no background execution is scheduled.",
       "researchLab": "Test trading costs, frozen out-of-sample parameters, factor definitions and saved research evidence.",
       "strategies": "Turn a conversation result into a strategy draft, then run the reviewer. Code strategies become schedulable once their backtest passes; text strategies need a passed review and one confirmation step.",
@@ -97,7 +95,6 @@
     "mainNavigation": "Main navigation",
     "about": "About",
     "sessionsLoadFailed": "Cannot load conversations.",
-    "pixelOffice": "Pixel Office",
     "paperTrading": "Paper trading",
     "researchLab": "Research Lab",
     "strategies": "Strategy library",
@@ -1591,11 +1588,8 @@
     "volatility": "Volatility",
     "winRate": "Win Rate",
     "profitFactor": "Profit Factor",
-    "avgWin": "Avg Win",
-    "avgLoss": "Avg Loss",
     "trades": "Trades",
     "maxConsecLosses": "Max Consec. Losses",
-    "exposureTime": "Exposure Time",
     "avgHoldingPeriod": "Avg Holding Period",
     "better": "Better",
     "worse": "Worse",
@@ -1882,6 +1876,7 @@
     "rankBy": "Rank by",
     "pickAtLeast2": "Pick at least 2 alphas.",
     "enterAtLeast2": "Enter at least 2 distinct alpha ids to compare.",
+    "universeNotOffered": "The server does not offer the {{universe}} universe. Choose another one.",
     "winner": "Winner",
     "compared": "compared",
     "rankedBy": "ranked by",
@@ -1954,7 +1949,6 @@
     "selectAlphaForCompare": "Select {{id}} for compare",
     "failedToLoadAlpha": "Failed to load alpha",
     "failedToStartBench": "Failed to start bench",
-    "singleAssetHint": "{{message}} Try `sp500` or `csi300` for a meaningful cross-sectional IC.",
     "benchStreamError": "Bench stream error",
     "job": "Job {{id}}…",
     "compareStreamError": "Compare stream error",
@@ -2595,7 +2589,7 @@
     "ready_tushare_ready": "Tushare is configured. CSI 300 also needs daily, adjustment-factor and historical constituent permissions.",
     "ready_tushare_token_missing": "CSI 300 needs a Tushare token and data permissions. Configure it in Settings or use S&P 500.",
     "ready_tushare_dependency_missing": "Install the Tushare dependency, or use S&P 500.",
-    "ready_single_asset": "BTC-USDT is one asset; cross-sectional IC needs a stock universe. Choose CSI 300 or S&P 500.",
+    "ready_single_asset": "{{universe}} is one asset; cross-sectional IC needs a stock universe. Choose one of the stock universes.",
     "stage_loading_data": "Loading universe and price history…",
     "stage_preparing_returns": "Preparing forward returns…",
     "stage_computing": "Computing factor scores…",
@@ -2647,41 +2641,6 @@
     "preview": "Test passed: {{preview}}",
     "error": "Provider test failed: {{error}}",
     "waiting": "The provider is taking longer than usual ({{seconds}}s). The request will continue until the server timeout."
-  },
-  "pixelOffice": {
-    "title": "Pixel Office",
-    "description": "Plan and assign research tasks. Assignment does not start execution; ranks are labels and grant no trading permissions.",
-    "refresh": "Refresh",
-    "loading": "Loading office…",
-    "unavailable": "Office unavailable. Try refreshing.",
-    "floor": "Office floor",
-    "taskCount": "Open tasks: {{count}}",
-    "board": "Task board",
-    "empty": "No tasks yet.",
-    "assignee": "Assignee",
-    "unassigned": "Unassigned",
-    "result": "Completion result",
-    "complete": "Record completion",
-    "create": "Create task",
-    "taskTitle": "Task title",
-    "instructions": "Instructions",
-    "priority": "Priority",
-    "ranksTitle": "Organizational ranks",
-    "priorities": {
-      "low": "Low",
-      "normal": "Normal",
-      "high": "High"
-    },
-    "statuses": {
-      "queued": "Queued",
-      "assigned": "Assigned",
-      "completed": "Completed"
-    },
-    "ranks": {
-      "Operator": "Operator",
-      "Senior": "Senior",
-      "Lead": "Lead"
-    }
   },
   "runnerBudget": {
     "unavailable": "Model spending state is unavailable.",

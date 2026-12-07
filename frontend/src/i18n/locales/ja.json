@@ -15,7 +15,7 @@
     "shannon": "保有銘柄の診断（Shannon）"
   },
   "app": {
-    "version": "v0.1.19"
+    "version": "v0.1.20"
   },
   "navigation": {
     "menu": "機能を見る",
@@ -38,7 +38,6 @@
       "scheduled": "リサーチを指定した周期で繰り返します。",
       "runtime": "ブローカーの接続と取引の稼働状況を確認します。",
       "settings": "モデル、データソース、ブローカー接続を設定します。",
-      "pixelOffice": "調査タスクを計画・割り当てます。割り当てでは実行は始まりません。役職はラベルであり、取引権限を付与しません。",
       "paperTrading": "仮想資金で日次取引を検証します。証券会社へ注文は送りません。現金配当を含まず、総収益ではありません。",
       "researchArtifacts": "証拠に基づく分析をセッション間で保存して再利用します。",
       "researchLab": "取引コスト、固定パラメータによるサンプル外成績、ファクター定義と保存済み証拠を検証します。",
@@ -54,7 +53,6 @@
       "scheduled": "リサーチ指示と周期を入力して保存します。実行にはローカルのスケジューラーを有効にする必要があり、配信にはチャネル設定も必要です。",
       "runtime": "先に設定または保有資産ページでブローカーを接続します。利用できる取引操作はブローカーの機能とあなたの許可に依存します。",
       "settings": "まずモデルを設定します。必要に応じてデータソースやブローカー接続を追加します。公開市場のリサーチにはブローカー口座は不要です。",
-      "pixelOffice": "調査タスクを計画・割り当てます。割り当てでは実行は始まりません。役職はラベルであり、取引権限を付与しません。",
       "paperTrading": "確定した日足のみを使用します。戦略は前日までのデータを読み、執行日の終値で約定します。通常の取引終了から30分お待ちください。自動実行は設定されません。",
       "researchArtifacts": "過去の分析を検索し、任意のリビジョンを開くか、新しい証拠で関連リビジョンを作成します。古い結論は変更されません。",
       "researchLab": "取引コスト、固定パラメータによるサンプル外成績、ファクター定義と保存済み証拠を検証します。",
@@ -90,7 +88,6 @@
     "mainNavigation": "メインナビゲーション",
     "about": "概要",
     "sessionsLoadFailed": "会話を読み込めません。",
-    "pixelOffice": "ピクセルオフィス",
     "paperTrading": "模擬取引",
     "researchArtifacts": "リサーチ成果物",
     "researchLab": "リサーチラボ",
@@ -1585,11 +1582,8 @@
     "volatility": "ボラティリティ",
     "winRate": "勝率",
     "profitFactor": "プロフィットファクター",
-    "avgWin": "平均利益",
-    "avgLoss": "平均損失",
     "trades": "トレード数",
     "maxConsecLosses": "最大連続損失",
-    "exposureTime": "エクスポージャー時間",
     "avgHoldingPeriod": "平均保有期間",
     "better": "良化",
     "worse": "悪化",
@@ -1876,6 +1870,7 @@
     "rankBy": "並び替え基準",
     "pickAtLeast2": "2 つ以上の Alpha を選択してください。",
     "enterAtLeast2": "比較するには 2 つ以上の異なる Alpha ID を入力してください。",
+    "universeNotOffered": "サーバーは {{universe}} ユニバースを提供していません。別のユニバースを選択してください。",
     "winner": "勝者",
     "compared": "件比較",
     "rankedBy": "並び替え基準",
@@ -1948,7 +1943,6 @@
     "selectAlphaForCompare": "{{id}} を比較対象に選択",
     "failedToLoadAlpha": "アルファの読み込みに失敗しました",
     "failedToStartBench": "ベンチマークテストを開始できませんでした",
-    "singleAssetHint": "{{message}} 有意なクロスセクション IC を得るには、`sp500` または `csi300` をお試しください。",
     "benchStreamError": "ベンチマークテストのストリームエラー",
     "job": "ジョブ {{id}}…",
     "compareStreamError": "比較ストリームエラー",
@@ -2595,7 +2589,7 @@
     "ready_tushare_ready": "Tushare設定済み。CSI 300には日次価格、調整係数、過去の構成銘柄の権限も必要です。",
     "ready_tushare_token_missing": "CSI 300にはTushareトークンとデータ権限が必要です。設定するかS&P 500を選んでください。",
     "ready_tushare_dependency_missing": "TushareをインストールするかS&P 500を選んでください。",
-    "ready_single_asset": "BTC-USDTは単一資産です。横断面ICには株式ユニバースが必要です。CSI 300かS&P 500を選んでください。",
+    "ready_single_asset": "{{universe}}は単一資産です。横断面ICには株式ユニバースが必要です。株式ユニバースを選んでください。",
     "stage_loading_data": "銘柄と過去の価格を取得中…",
     "stage_preparing_returns": "将来リターンを準備中…",
     "stage_computing": "因子スコアを計算中…",
@@ -2647,41 +2641,6 @@
     "preview": "テスト成功：{{preview}}",
     "error": "プロバイダーテスト失敗：{{error}}",
     "waiting": "プロバイダーの応答に時間がかかっています（{{seconds}} 秒）。サーバーがタイムアウトするまで待機します。"
-  },
-  "pixelOffice": {
-    "title": "ピクセルオフィス",
-    "description": "調査タスクを計画・割り当てます。割り当てでは実行は始まりません。役職はラベルであり、取引権限を付与しません。",
-    "refresh": "更新",
-    "loading": "オフィスを読み込み中…",
-    "unavailable": "オフィスを利用できません。再読み込みしてください。",
-    "floor": "オフィスフロア",
-    "taskCount": "未完了タスク：{{count}}",
-    "board": "タスクボード",
-    "empty": "タスクはまだありません。",
-    "assignee": "担当者",
-    "unassigned": "未割り当て",
-    "result": "完了結果",
-    "complete": "完了を記録",
-    "create": "タスクを作成",
-    "taskTitle": "タスク名",
-    "instructions": "指示",
-    "priority": "優先度",
-    "ranksTitle": "組織上の役職",
-    "priorities": {
-      "low": "低",
-      "normal": "通常",
-      "high": "高"
-    },
-    "statuses": {
-      "queued": "待機中",
-      "assigned": "割り当て済み",
-      "completed": "完了"
-    },
-    "ranks": {
-      "Operator": "担当者",
-      "Senior": "シニア",
-      "Lead": "リーダー"
-    }
   },
   "runnerBudget": {
     "unavailable": "モデル費用の状態を取得できません。",
