@@ -4,14 +4,14 @@ description: mymain 与上游 main 的权威差异台账——独有功能 F1-F9
 type: delta
 status: active
 created: 2026-07-27
-updated: 2026-12-01
+updated: 2026-12-07
 tags: [branch, divergence, upstream, gates]
 related: [MYMAIN_README.md, ../AGENTS.md]
 ---
 
 # mymain 分支差异说明
 
-> 维护者：shadowinlife ｜ 基线：HKUDS/Vibe-Trading `main` @ `3198a8a8b`（2026-12-01 对齐；自 `19c83de9` 前进 **538 commit / 403 非 merge**，merge commit `47fcf6f64`，回退点 `backup/mymain-20261201`。2026-11-19 轮同时落地 pt-v2.0 跨市场组合栈 F15。历史沿革：2026-10-17 上游曾 force-push 重写历史，旧基线 `b1f6ce71` 不再是 origin/main 祖先，见 §5 2026-10-17 条）
+> 维护者：shadowinlife ｜ 基线：HKUDS/Vibe-Trading `main` @ `9aeed407c`（2026-12-07 对齐；自 `3198a8a8b` 前进 **119 commit / 90 非 merge**，merge commit `19998d2b8`，回退点 `backup/mymain-20261207`。本轮先落地 VT-STRAT-0017 签名回归修复 PR #26 `281e8835b`。2026-12-01 对齐基线 `3198a8a8b`（+538 commit，merge `47fcf6f64`）；2026-11-19 轮落地 pt-v2.0 跨市场组合栈 F15。历史沿革：2026-10-17 上游曾 force-push 重写历史，旧基线 `b1f6ce71` 不再是 origin/main 祖先，见 §5 2026-10-17 条）
 
 ## 1. 分支定位
 
@@ -101,7 +101,7 @@ related: [MYMAIN_README.md, ../AGENTS.md]
 ### 3.1 测试套件与静态门禁（conda env `legonanobot`，macOS arm64 / Python 3.12）
 
 ```bash
-# memory 套件（含上游孤儿恢复/GC/pin 测试与上游新增 FTS5 衰减/tokenizer/hierarchy/UTC 时间戳修复测试）——基线 366 passed / 3 skipped（2026-12-01 实测；上一轮 353/3 为 2026-11-09 口径）
+# memory 套件（含上游孤儿恢复/GC/pin 测试与上游新增 FTS5 衰减/tokenizer/hierarchy/UTC 时间戳修复测试）——基线 384 passed / 3 skipped（2026-12-07 实测；上一轮 366/3 为 2026-12-01 口径）
 python -m pytest agent/tests/memory/ agent/tests/test_persistent_memory.py \
   agent/tests/test_memory_orphan_recovery.py agent/tests/test_memory_gc.py \
   agent/tests/test_env_schema.py -q
@@ -215,6 +215,7 @@ VT_MEMORY_MCP_TOOLS=1 python -c "import asyncio, mcp_server; print(len(asyncio.r
 | D4 | `MEMORY_BASE` import 期求值，env 变更需重启进程 | monkeypatch 测试不便 | 贡献队列 ① 顺手改调用期求值 |
 | D5 | **CH-first 链的上游工具测试未本地适配（19 个既有失败）**：flow 工具 tushare-fallback/CH-first 测试 ×15（northbound×3 / dragon_tiger×3 / fund_flow×7（1 fallback + 5 parametrized + mixed + per-symbol）/ margin×1 / eastmoney rejection×1，断言 `source == "tushare"` 或 `warning` 存在但本地 CH-first 返回 `clickhouse` / 不落 network warning）+ loader 契约/健康 ×3（`CONTRACT_SUITES` 缺 clickhouse 条目、loader-health catalog 未覆盖 clickhouse、mootdx 退役 catalog 断言）+ metrics bars_per_year ×1（历史已知）。2026-10-27 全量套件在 pre-merge 备份 `backup/mymain-20261027` 上复现同一组（fund_flow 7 项逐项一致；上游 `origin/main` 纯净树 fund_flow 23/23 绿），确认全部为**既有分歧**，非本轮回归 | 全量套件红 19 个（聚焦套件不受影响）；上游工具测试与本地设计意图不一致，掩盖真回归的信号噪声 | 按 test_market_data/test_registry 先例逐个本地 pin（加分歧标记注释）或为 clickhouse 补 CONTRACT_SUITES 条目；下次对齐轮前处理 |
 | D6 | **F15 pt-v2.0 组合栈上游化前置**（2026-11-19 code-review 两轴裁决）：① 行数超 CONTRIBUTING 800 硬顶——analytics.py 3893 / reconcile.py 1844 / wire.py 1496 / order_plan.py 1453 / orchestrator.py 1181 / execution.py 907 / tool.py 955 + 3 个测试文件（1053/993/901），须按职责拆分（analytics 拆估值/基准/归因/独立校验器）；② portfolio 模式 cn_a 涨跌停走启发式带宽（execution.py `limits_client=None`、无 ST 检测，ST 股 10% 而非 5%），已在 README 披露，上游化前须接线 ClickHouseLimitsClient；③ `_reject`×12 模块、`_exact_product`/`_EXACT_PRECISION=60`×7 模块、market↔currency 绑定×7 模块 4 形态——收拢进 numeric.py；④ shipped 代码内部计划编号引用（task-5/11/12/13、GAP-8）清理；⑤ INTERNAL 故障与 MCP 边界 schema 错误走传输层（与 legacy 一致的有意设计，issue #1938 字面不变量仅覆盖请求/数据错误）——上游 PR 描述须明示 | 本地部署不阻断（mymain 既有 mcp_server/_legacy 超限先例）；上游 PR 必拒项 | 贡献队列 ⑨ 前置，上游化前全部清偿 |
+| D7 | **2026-12-01 对齐遗留的行为分歧（11 个既有失败，2026-12-07 登记）**：在 boot 基线 `c69221cd6`（0017 修复前）逐项复现，非 0017 修复或本轮对齐引入——① `test_market_data_serving_source` ×5：resolver 替换路径未落 `fallback_reason`（KeyError），与 2026-11-01「auto 链 resolver 替换不记 source_unavailable、显式 source 仍记 fallback_reason」裁决相关，538 合并后显式 source 替换路径的 diagnostics 记录需复核；② `test_market_data_raw_adjustment` ×1：默认工具输出 golden sha256 漂移（`68e02c54…`→`b4e923c4…`），合并改变了输出字节，需判定是契约违例还是 pin 更新；③ `test_research_lab_execution` ×3：冻结基准解析「benchmark 'SPY.US' could not be resolved over the frozen evaluation window; network fallback disabled」，上游更严的冻结基准契约 vs 本地测试快照缺基准；④ `test_scheduled_strategy_execution` ×1：executor.py 818 行 > 799 行数预算 pin（上游吸收增长，D6 行数硬顶同类）；⑤ `test_swarm_produced_file_handoff::test_failed_factor_tool_outputs_are_not_handed_downstream` ×1：factor_analysis insufficient_data 未被 swarm 归类为 failed call（failed-calls.json 缺失），契约分类判定 | 全量套件红 11 个（聚焦套件不受影响）；掩盖真回归的信号噪声 | 逐项判定「本地 pin 适配 vs 生产行为修复」：①② 涉 F5 provenance/字节契约需裁决，③ 测试快照补基准或登记上游契约分歧，④ 行数拆分（D6 同类），⑤ factor 状态→swarm 失败分类接线；下次对齐轮前处理 |
 
 ### 4.6 待办研究任务
 
@@ -224,6 +225,14 @@ VT_MEMORY_MCP_TOOLS=1 python -c "import asyncio, mcp_server; print(len(asyncio.r
 | R2 ✅ | **A 股结构化检索替换引擎**（2026-09-27 立项，**2026-10-31 完成**：F13 以 6 个零 key skill 承接全部五类，gov.cn 政策用站内检索打通，不引入 DashScope/第三方 key；见 [F13 卡片](../features/f13-ashare-evidence-skills.md)） | nano-search-mcp 回退后（§5 2026-09-27 条），年报/半年报/季报全文、公告检索、监管处罚、机构调研/业绩说明会、gov.cn 行业政策失去专用通道；`web_search`（ddgs 多引擎）+ `get_research_reports` / `get_stock_news` 只覆盖通用检索与研报/新闻。候选方向：akshare 结构化接口（公告/研报已有部分封装）、tushare 扩展权限、自建 RSSHub 实例、或第三方金融检索 API。判据：可自部署、结构化返回（非仅网页快照）、覆盖上述五类、维护成本低于 nano-search 实测水平 |
 
 ## 5. 迭代笔记
+
+### 2026-12-07 VT-STRAT-0017 签名回归修复（PR #26）+ 上游对齐 9aeed407c（+119 commit）
+
+- **0017 修复（PR #26，merge `281e8835b`，修复提交 `751e75942`）**：2026-12-01 对齐采纳上游 keyword-only `roots`/`policy` 新签名（`safe_run_dir`/`run_backtest`/`fetch_data_map`/`build_registry`/`FileBoundTool`/`ToolRegistry`/`read_run_artifact`），但本地 strategy_runs/factors/strategy_library 调用方与测试未同步 → prepare 对合法冻结声明必抛 TypeError → 503 `storage_unavailable`（RM 0017 报告）。修复面比报告更广：10 处生产调用点 + `runner._execute_stages` 的 roots NameError + `run_code_entry`，并附带修复两处同源合并回归——**会话 tool_allowlist 安全边界**（上游 AgentLoop→AgentRuntime 重构丢弃了 `factory.run` 的 allowlist 透传，受限会话会拿到全量工具面；经 attempts→factory→build_registry 恢复，`_apply_tool_allowlist` 透传 `registry.policy`）与 **metric_sources 结果预算裁剪**（上游新增的逐指标溯源映射不可裁剪，撑破本地字节预算契约）。测试侧移除掩盖回归的旧签名 `safe_run_dir` stub（改真实 env 围栏）、适配约 20 个测试文件签名、新增 `test_oversized_metric_sources_are_dropped_and_reported`。验证：聚焦 987 passed（1 项既有 swarm 行为分歧）；两轴 code-review 通过；0013 冻结合同未触碰。
+- **上游对齐**：基线 `3198a8a8b` → `9aeed407c`（**119 commit / 90 非 merge**），直接 merge `19998d2b8`，回退点 `backup/mymain-20261207`（= `281e8835b`）。上游主题：alpha universe 注册表重写（`src/factors/universes/`）、mootdx 退役、Pixel Office 移除、memory dedup/召回修复、冻结日历时区重放、preflight removed-provider 容错、Windows background CI job、依赖 bump。**23 个冲突文件按并集解决**：loaders/registry 保留 clickhouse 接受 mootdx 删除；runner/research_lab/options_portfolio 本地 F5 provenance+caliber 与上游 calendar-timezone groups 并存；preflight 采纳上游 try/except 保留 missing_api_key_hint；`alpha_bench_frozen` 适配上游 `enrich_panel`/`wide_from_fetched`（旧 `_prepare_bench_panel`/`_wide_from_fetched` 已删）；navigation 保留 F9 strategy 导航（14 链接）删除 Pixel Office；test_analysis_reliability 采纳上游 universe API 保留本地 substituted-resolver 测试；docs 计数刷新至实测（sources 27、skills 88、MCP 98/103、agent tools 134、quantlib 237/26/313）；windows-lock 并集本地 clickhouse-connect/lz4/backports-zstd/sqlglot 与上游 bump。
+- **验证基线**：memory **384/3**、ClickHouse **168/11**、paper_trade **1345/8**、schema/semantic/comments 门禁 **exit 0**、env gate **exit 0**（1 上游 WARN）、前端 **84**、readme/manifest **122**、冲突相关套件 **345**（3 项 research_lab 冻结基准失败为 D7 既有）。MCP 实测 **OFF=98 / ON=103**（PixelOffice 不在 MCP 面，计数不变）、agent tools **134**（−1 PixelOffice）、sources **27**、skills **88**。
+- **债务 D7 登记**（见 §4.5）：11 项既有行为分歧在 boot 基线 `c69221cd6` 同样复现，非本轮引入——serving_source fallback_reason ×5、raw_adjustment golden ×1、research_lab 冻结基准 ×3、scheduler 行数预算 ×1、swarm factor 失败分类 ×1。
+- **遗留**：0017 建议的「镜像发布门 prepare 冒烟」在本轮镜像交付中评估落地；全量套件零回归确认见本轮发布记录。
 
 ### 2026-12-01 上游对齐 3198a8a8b（+538 commit）+ opencode 1.19.6 / OMO 5.1.88 升级
 
