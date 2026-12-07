@@ -774,7 +774,7 @@ class TestMissingCredentialFailFast:
         }
         with patch.dict(os.environ, env, clear=True):
             with pytest.raises(RuntimeError) as excinfo:
-                build_llm()
+                build_llm(policy=ToolPolicy.from_config(get_env_config()))
         message = str(excinfo.value)
         assert "provider dashscope" in message
         assert "DASHSCOPE_API_KEY" in message
@@ -787,7 +787,7 @@ class TestMissingCredentialFailFast:
         }
         with patch.dict(os.environ, env, clear=True):
             with pytest.raises(RuntimeError) as excinfo:
-                build_llm()
+                build_llm(policy=ToolPolicy.from_config(get_env_config()))
         assert "OPENAI_API_KEY" in str(excinfo.value)
 
     def test_generic_openai_fallback_key_still_builds(self) -> None:
@@ -804,8 +804,8 @@ class TestMissingCredentialFailFast:
             "OPENAI_API_KEY": "sk-fallback-dummy",
         }
         with patch.dict(os.environ, env, clear=True):
-            with patch.object(_provider_adapters, "ChatOpenAIWithReasoning", _FakeChatOpenAI):
-                build_llm()
+            with patch.object(openai_adapter, "ChatOpenAIWithReasoning", _FakeChatOpenAI):
+                build_llm(policy=ToolPolicy.from_config(get_env_config()))
         assert captured["api_key"] == "sk-fallback-dummy"
 
     def test_ollama_builds_without_any_key(self) -> None:
@@ -821,8 +821,8 @@ class TestMissingCredentialFailFast:
             "LANGCHAIN_MODEL_NAME": "llama3-test",
         }
         with patch.dict(os.environ, env, clear=True):
-            with patch.object(_provider_adapters, "ChatOpenAIWithReasoning", _FakeChatOpenAI):
-                build_llm()
+            with patch.object(openai_adapter, "ChatOpenAIWithReasoning", _FakeChatOpenAI):
+                build_llm(policy=ToolPolicy.from_config(get_env_config()))
         assert captured["api_key"] == "ollama"
 
 
