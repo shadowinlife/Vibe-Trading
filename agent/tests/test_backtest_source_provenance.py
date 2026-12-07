@@ -10,6 +10,8 @@ import pandas as pd
 import pytest
 
 from backtest import runner
+from src.config.accessor import get_env_config
+from src.tools.path_utils import FileRoots
 
 
 def _frame(adjustment: str = "split_dividend", **attrs: object) -> pd.DataFrame:
@@ -97,7 +99,7 @@ def test_auto_partial_fallback_records_rejections_per_final_symbol(
     config = _config()
     original = json.loads(json.dumps(config))
 
-    result = runner.fetch_data_map(config)
+    result = runner.fetch_data_map(config, roots=FileRoots.from_config(get_env_config().api))
 
     assert config == original
     assert result.effective_sources == ["backup", "primary"]
@@ -159,7 +161,7 @@ def test_explicit_resolution_and_partial_fallback_use_actual_loader(
     monkeypatch.setitem(runner.FALLBACK_CHAINS, "us_equity", ["requested", "backup"])
     monkeypatch.setattr(runner, "LOADER_REGISTRY", {"backup": BackupLoader})
 
-    result = runner.fetch_data_map(_config("requested"))
+    result = runner.fetch_data_map(_config("requested"), roots=FileRoots.from_config(get_env_config().api))
 
     assert result.effective_sources == ["yahoo", "backup"]
     assert result.data_provenance["AAPL.US"] == {
@@ -195,8 +197,8 @@ def test_diagnostics_are_isolated_between_fetch_calls(
     monkeypatch.setattr(runner, "_get_loader", get_loader)
     config = {**_config("yahoo"), "codes": ["AAPL.US"]}
 
-    first = runner.fetch_data_map(config)
-    second = runner.fetch_data_map(config)
+    first = runner.fetch_data_map(config, roots=FileRoots.from_config(get_env_config().api))
+    second = runner.fetch_data_map(config, roots=FileRoots.from_config(get_env_config().api))
 
     assert first.data_provenance["AAPL.US"]["fallback_attempts"] == [
         {"source": "retired", "reason": "source_unavailable"}

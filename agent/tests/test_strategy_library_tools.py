@@ -18,6 +18,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from src.config.accessor import get_env_config
+from src.product.tool_policy import ToolPolicy
 from src.tools import build_registry
 from src.tools.strategy_library_tool import (
     EvaluateStrategyTool,
@@ -70,7 +72,7 @@ def _artifact(**overrides):
 
 
 def test_registry_contains_all_four_strategy_library_tools() -> None:
-    registered = set(build_registry().tool_names)
+    registered = set(build_registry(policy=ToolPolicy.from_config(get_env_config())).tool_names)
 
     missing = EXPECTED_NAMES - registered
     assert not missing, f"strategy-library tools absent from the registry: {sorted(missing)}"

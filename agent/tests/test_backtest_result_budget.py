@@ -18,6 +18,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
+from src.config.accessor import get_env_config
 from src.config.limits import (
     MCP_TOOL_RESULT_BYTE_BUDGET,
     TOOL_RESULT_LIMIT,
@@ -29,6 +30,7 @@ from src.tools.backtest_summary import (
     build_backtest_summary,
 )
 from src.tools.backtest_tool import run_backtest
+from src.tools.path_utils import FileRoots
 
 CARD_METRICS = {
     "sharpe": 1.25,
@@ -111,7 +113,7 @@ def _run_tool(
         patch("src.tools.backtest_tool.Runner") as runner_cls,
     ):
         runner_cls.return_value.execute.return_value = result
-        return json.loads(run_backtest(str(run_dir), **kwargs))
+        return json.loads(run_backtest(str(run_dir), roots=FileRoots.from_config(get_env_config().api), **kwargs))
 
 
 def _build_budget_run_dir(
@@ -320,6 +322,29 @@ def test_many_metric_keys_are_trimmed_into_budget(tmp_path, monkeypatch):
     summary = result["summary"]
     assert 0 < len(summary["metrics"]) < 2000
     assert "metrics" in summary["omitted_fields"]
+    assert all(key in summary for key in REQUIRED_SUMMARY_KEYS)
+    assert (
+        len(json.dumps(result, ensure_ascii=False).encode("utf-8"))
+        <= MCP_TOOL_RESULT_BYTE_BUDGET
+    )
+
+
+def test_oversized_metric_sources_are_dropped_and_reported(tmp_path, monkeypatch):
+    monkeypatch.setenv("VIBE_TRADING_ALLOWED_RUN_ROOTS", str(tmp_path))
+    run_dir = _build_budget_run_dir(tmp_path, "run_metric_sources", codes=["BTC-USDT"])
+    card = json.loads((run_dir / "run_card.json").read_text(encoding="utf-8"))
+    card["metrics"] = {f"metric_{index}": float(index) for index in range(2000)}
+    (run_dir / "run_card.json").write_text(json.dumps(card), encoding="utf-8")
+
+    result = _run_tool(
+        run_dir,
+        _FakeRunResult(success=True, exit_code=0),
+        byte_limit=MCP_TOOL_RESULT_BYTE_BUDGET,
+    )
+
+    summary = result["summary"]
+    assert "metric_sources" not in summary
+    assert "metric_sources" in summary["omitted_fields"]
     assert all(key in summary for key in REQUIRED_SUMMARY_KEYS)
     assert (
         len(json.dumps(result, ensure_ascii=False).encode("utf-8"))

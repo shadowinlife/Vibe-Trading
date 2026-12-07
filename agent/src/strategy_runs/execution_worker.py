@@ -13,7 +13,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Literal
 
-from src.tools.path_utils import safe_run_dir
+from src.config.accessor import get_env_config
+from src.tools.path_utils import FileRoots, safe_run_dir
 
 __all__ = [
     "WorkerSpec",
@@ -180,7 +181,7 @@ def _validate_run_dir(run_dir: object) -> Path:
         raise WorkerSpecError("run_dir", "must be an absolute pathlib.Path")
     resolved = run_dir.expanduser().resolve()
     try:
-        safe_run_dir(str(resolved))
+        safe_run_dir(str(resolved), roots=FileRoots.from_config(get_env_config().api))
     except ValueError as exc:
         raise WorkerSpecError("run_dir", "must be inside allowed run roots") from exc
     if not _is_directory_or_creatable(resolved):

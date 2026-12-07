@@ -11,6 +11,8 @@ from backtest import runner
 from backtest.engines import base as base_engine
 from backtest.engines.china_a import ChinaAEngine
 from backtest.loaders.base import NoAvailableSourceError
+from src.config.accessor import get_env_config
+from src.tools.path_utils import FileRoots
 
 
 _REJECTED_ENRICHMENT = [
@@ -148,7 +150,7 @@ def test_resolution_failure_never_constructs_ultimate_tushare_fallback(
     monkeypatch.setattr(runner, "get_loader_cls_with_fallback", fail_resolution)
 
     with pytest.raises(NoAvailableSourceError, match="requested source is unavailable"):
-        runner.fetch_data_map(_config(source="unavailable"))
+        runner.fetch_data_map(_config(source="unavailable"), roots=FileRoots.from_config(get_env_config().api))
 
     assert constructions == []
     assert resolutions == [("unavailable", [])]
@@ -173,7 +175,7 @@ def test_fetch_rejects_frozen_enrichment_before_any_data_access(
     _block_providers_and_loaders(monkeypatch, calls)
 
     with pytest.raises(ValueError, match=rf"{field}.*frozen_data_manifest"):
-        runner.fetch_data_map(_frozen_config(enrichment))
+        runner.fetch_data_map(_frozen_config(enrichment), roots=FileRoots.from_config(get_env_config().api))
 
     assert calls == []
 
@@ -242,7 +244,7 @@ def test_fetch_accepts_effectively_empty_frozen_enrichment(
     unexpected_calls: list[str] = []
     _block_providers_and_loaders(monkeypatch, unexpected_calls)
 
-    def load_snapshot(path: str, config: dict[str, object]):
+    def load_snapshot(path: str, config: dict[str, object], *, roots: FileRoots):
         assert config["frozen_data_manifest"] == path
         snapshot_calls.append(path)
         return {"000001.SZ": _bars()}, {"sources": ["local"]}
@@ -255,7 +257,8 @@ def test_fetch_accepts_effectively_empty_frozen_enrichment(
                 "fundamental_fields": fundamental_fields,
                 "event_feeds": event_feeds,
             }
-        )
+        ),
+        roots=FileRoots.from_config(get_env_config().api),
     )
 
     assert list(result.data_map) == ["000001.SZ"]
@@ -289,7 +292,10 @@ def test_non_frozen_fetch_keeps_live_enrichment_behavior(
     enrichment, _ = _REJECTED_ENRICHMENT[0]
     event_enrichment, _ = _REJECTED_ENRICHMENT[1]
 
-    result = runner.fetch_data_map(_config(**enrichment, **event_enrichment))
+    result = runner.fetch_data_map(
+        _config(**enrichment, **event_enrichment),
+        roots=FileRoots.from_config(get_env_config().api),
+    )
 
     assert list(result.data_map) == ["000001.SZ"]
     assert fetch_calls == [(["000001.SZ"], "1D")]

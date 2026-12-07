@@ -16,6 +16,8 @@ import pytest
 
 import src.tools as tools_module
 from src.agent.tools import BaseTool
+from src.config.accessor import get_env_config
+from src.product.tool_policy import ToolPolicy
 from src.session.events import EventBus
 from src.session.models import Session
 from src.session.service import SessionService
@@ -35,9 +37,9 @@ LEGACY_DEFAULT_TOOL_COUNT = 121
 
 
 def test_omitting_the_allowlist_keeps_the_legacy_registry_shape() -> None:
-    default = build_registry()
-    explicit_none = build_registry(tool_allowlist=None)
-    empty = build_registry(tool_allowlist=frozenset())
+    default = build_registry(policy=ToolPolicy.from_config(get_env_config()))
+    explicit_none = build_registry(policy=ToolPolicy.from_config(get_env_config()), tool_allowlist=None)
+    empty = build_registry(policy=ToolPolicy.from_config(get_env_config()), tool_allowlist=frozenset())
 
     # Tool discovery is process-global: stub BaseTool subclasses defined by
     # other test modules join it, so the count is exact only in a single-file
@@ -50,7 +52,7 @@ def test_omitting_the_allowlist_keeps_the_legacy_registry_shape() -> None:
 
 def test_default_registry_keeps_the_strategy_library_tools() -> None:
     """The strategy-library surface must stay registered without an allowlist."""
-    registry = build_registry()
+    registry = build_registry(policy=ToolPolicy.from_config(get_env_config()))
 
     assert {
         "promote_strategy",
@@ -61,7 +63,10 @@ def test_default_registry_keeps_the_strategy_library_tools() -> None:
 
 
 def test_allowlist_registry_contains_exactly_the_named_tools() -> None:
-    registry = build_registry(tool_allowlist=frozenset({"backtest", "get_market_data"}))
+    registry = build_registry(
+        policy=ToolPolicy.from_config(get_env_config()),
+        tool_allowlist=frozenset({"backtest", "get_market_data"}),
+    )
 
     assert set(registry.tool_names) == {"backtest", "get_market_data"}
     for excluded in ("trading_place_order", "write_file", "bash"):
@@ -75,7 +80,7 @@ def test_allowlist_honours_the_strategy_tool_set() -> None:
     """The 21-name strategy allowlist from the spec resolves unchanged."""
     from src.strategy_library.spec import ALLOWED_STRATEGY_TOOLS
 
-    registry = build_registry(tool_allowlist=ALLOWED_STRATEGY_TOOLS)
+    registry = build_registry(policy=ToolPolicy.from_config(get_env_config()), tool_allowlist=ALLOWED_STRATEGY_TOOLS)
 
     assert set(registry.tool_names) == set(ALLOWED_STRATEGY_TOOLS)
     forbidden_prefixes = ("trading_", "etoro_", "connector_", "mcp_")
@@ -86,13 +91,16 @@ def test_allowlist_honours_the_strategy_tool_set() -> None:
 
 def test_unknown_allowlist_name_raises_value_error() -> None:
     with pytest.raises(ValueError, match="nonexistent_tool"):
-        build_registry(tool_allowlist=frozenset({"backtest", "nonexistent_tool"}))
+        build_registry(
+            policy=ToolPolicy.from_config(get_env_config()),
+            tool_allowlist=frozenset({"backtest", "nonexistent_tool"}),
+        )
 
 
 def test_allowlist_cannot_request_a_tool_the_shell_policy_excludes() -> None:
     """Fail closed: an unavailable name must not be silently dropped."""
     with pytest.raises(ValueError, match="bash"):
-        build_registry(tool_allowlist=frozenset({"bash"}))
+        build_registry(policy=ToolPolicy.from_config(get_env_config()), tool_allowlist=frozenset({"bash"}))
 
 
 def test_allowlist_is_applied_after_mcp_tools_are_appended(
@@ -125,10 +133,11 @@ def test_allowlist_is_applied_after_mcp_tools_are_appended(
     )
     monkeypatch.setattr("src.live.registry.is_live_broker", lambda *_: False)
 
-    unlimited = build_registry(agent_config=agent_config)
+    unlimited = build_registry(policy=ToolPolicy.from_config(get_env_config()), agent_config=agent_config)
     assert "mcp_demo_search" in unlimited.tool_names
 
     restricted = build_registry(
+        policy=ToolPolicy.from_config(get_env_config()),
         agent_config=agent_config,
         tool_allowlist=frozenset({"backtest"}),
     )
@@ -185,12 +194,15 @@ class _DummyIndex:
 class _StubChatLLM:
     """ChatLLM stand-in; the loop is stubbed, only ``aclose`` is reached."""
 
+    def __init__(self, **kwargs: object) -> None:
+        del kwargs
+
     async def aclose(self) -> None:
         """Release nothing: this stub owns no provider."""
 
 
-class _CapturingAgentLoop:
-    """AgentLoop stub that records the registry it was handed."""
+class _CapturingAgentRuntime:
+    """AgentRuntime stub that records the registry it was handed."""
 
     last_registry = None
 
@@ -204,6 +216,7 @@ class _CapturingAgentLoop:
         persistent_memory,
         cancel_event=None,
         background_manager=None,
+        **kwargs: object,
     ) -> None:
         del (
             llm,
@@ -212,8 +225,9 @@ class _CapturingAgentLoop:
             persistent_memory,
             cancel_event,
             background_manager,
+            kwargs,
         )
-        _CapturingAgentLoop.last_registry = registry
+        _CapturingAgentRuntime.last_registry = registry
 
     def run(self, *, user_message: str, history, session_id: str) -> dict[str, str]:
         del user_message, history, session_id
@@ -226,6 +240,7 @@ def _service(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SessionService:
         store=SessionStore(tmp_path / "sessions"),
         event_bus=EventBus(),
         runs_dir=tmp_path / "runs",
+        policy=ToolPolicy.from_config(get_env_config()),
     )
 
 
@@ -243,7 +258,7 @@ def _install_agent_stubs(
     monkeypatch.setattr(tools_module, "build_registry", _recording_build_registry)
     monkeypatch.setattr("src.providers.chat.ChatLLM", _StubChatLLM)
     monkeypatch.setattr("src.memory.persistent.PersistentMemory", lambda: object())
-    monkeypatch.setattr("src.agent.loop.AgentLoop", _CapturingAgentLoop)
+    monkeypatch.setattr("src.agent.runtime.AgentRuntime", _CapturingAgentRuntime)
     monkeypatch.setattr(
         "src.config.loader.load_runtime_agent_config",
         lambda overrides=None: SimpleNamespace(mcp_servers={}),
@@ -315,7 +330,7 @@ def test_send_message_enforces_the_persisted_allowlist(
     assert captured[0]["tool_allowlist"] == frozenset(
         {"backtest", "get_market_data"}
     )
-    handed_to_agent = _CapturingAgentLoop.last_registry
+    handed_to_agent = _CapturingAgentRuntime.last_registry
     assert set(handed_to_agent.tool_names) == {"backtest", "get_market_data"}
     for excluded in ("trading_place_order", "write_file", "bash", "mcp_demo_search"):
         assert excluded not in handed_to_agent.tool_names
@@ -340,4 +355,4 @@ def test_send_message_rehydrates_the_allowlist_from_disk(
 
     assert captured[0]["tool_allowlist"] is None
     # Same shared-discovery floor as the legacy-shape test above.
-    assert len(_CapturingAgentLoop.last_registry) >= LEGACY_DEFAULT_TOOL_COUNT
+    assert len(_CapturingAgentRuntime.last_registry) >= LEGACY_DEFAULT_TOOL_COUNT

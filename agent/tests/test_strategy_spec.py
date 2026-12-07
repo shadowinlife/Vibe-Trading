@@ -13,6 +13,8 @@ from typing import Any
 
 import pytest
 
+from src.config.accessor import get_env_config
+from src.product.tool_policy import ToolPolicy
 from src.strategy_library.spec import (
     ALLOWED_STRATEGY_TOOLS,
     FORBIDDEN_TOOL_PREFIXES,
@@ -299,7 +301,7 @@ INVALID_CASES: list[tuple[str, Any, list[tuple[str, str]]]] = [
 @pytest.fixture(scope="module")
 def registered_tool_names() -> frozenset[str]:
     """Names the live registry exposes; built once for the whole module."""
-    return frozenset(build_registry().tool_names)
+    return frozenset(build_registry(policy=ToolPolicy.from_config(get_env_config())).tool_names)
 
 
 @pytest.mark.parametrize(

@@ -77,8 +77,8 @@ def serialize_result(envelope: dict[str, Any], byte_limit: int) -> str:
     consumer an unparseable prefix, so an oversized envelope is trimmed here
     instead.  Trimming is deterministic: logs first, then the legacy artifact
     map, then the optional summary blocks (``validation``,
-    ``structured_metrics``, ``warnings``, ``initial_cash``, ``title``,
-    ``artifact_paths.ohlcv``), then oversized required text is clipped and
+    ``structured_metrics``, ``metric_sources``, ``warnings``, ``initial_cash``,
+    ``title``, ``artifact_paths.ohlcv``), then oversized required text is clipped and
     ``equity_preview`` is thinned.  Only as a last resort are ``codes``
     shortened and the largest ``metrics`` entries dropped.  Every dropped summary block
     is named in ``summary["omitted_fields"]`` and its full value stays readable
@@ -121,7 +121,7 @@ def serialize_result(envelope: dict[str, Any], byte_limit: int) -> str:
     dropped: set[str] = set()
     summary = envelope.get("summary")
     if isinstance(summary, dict):
-        for key in ("validation", "structured_metrics", "warnings", "initial_cash"):
+        for key in ("validation", "structured_metrics", "metric_sources", "warnings", "initial_cash"):
             if fits(encode(), _OMITTED_RESERVE):
                 break
             if key in summary:

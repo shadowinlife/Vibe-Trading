@@ -515,7 +515,7 @@ def test_corrupt_run_card_rejected(run_dir: Path) -> None:
 def test_progress_returns_parsed_json(run_dir: Path) -> None:
     progress = {"stage": "simulate", "pct": 42, "updated_at": "2026-09-30T08:00:00Z"}
     (run_dir / "progress.json").write_text(json.dumps(progress), encoding="utf-8")
-    env = json.loads(read_run_artifact(str(run_dir), "progress"))
+    env = json.loads(read_run_artifact(str(run_dir), "progress", roots=FileRoots.from_config(get_env_config().api)))
     assert env["artifact"] == "progress"
     assert env["json"] == progress
 

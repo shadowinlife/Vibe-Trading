@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Literal, Protocol, TypeAlias
 
+from src.config.accessor import get_env_config
 from src.config.paths import get_runtime_root
 from src.factors.registry import get_default_registry
 from src.factors.prototype_contract import factor_remote_id, write_prototype_json
@@ -44,7 +45,7 @@ from src.strategy_runs.execution_worker import (
     backtest_worker_spec,
     factor_worker_spec,
 )
-from src.tools.path_utils import safe_run_dir
+from src.tools.path_utils import FileRoots, safe_run_dir
 
 __all__ = [
     "ExecutionStartError",
@@ -214,7 +215,10 @@ class ExecutionStartService:
         frozen = _verify_factor_registry(request)
         remote_id = factor_remote_id(request.dispatch_key, request.spec)
         try:
-            run_dir = safe_run_dir(str(get_runtime_root() / "runs" / remote_id))
+            run_dir = safe_run_dir(
+                str(get_runtime_root() / "runs" / remote_id),
+                roots=FileRoots.from_config(get_env_config().api),
+            )
         except ValueError as exc:
             raise ExecutionStartError("invalid_request") from exc
         declaration: dict[str, JsonValue] = {

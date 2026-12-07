@@ -316,7 +316,7 @@ def test_backtest_price_policy_is_nested_and_restored_on_error(monkeypatch) -> N
 
     bars = _frame([(-10.0, -9.0, -14.0, -12.0, 100.0)])
 
-    def fake_fetch_auto(codes, config, interval):
+    def fake_fetch_auto(codes, config, interval, *, diagnostics=None):
         if not config["allow_nonpositive_prices"]:
             assert validate_ohlc(bars).empty
             raise ValueError("inner failed")

@@ -25,6 +25,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from backtest.loaders import local_loader
+from src.config.accessor import get_env_config
 from src.strategy_library.paths import (
     file_sha256,
     strategy_dir,
@@ -49,7 +50,7 @@ from src.strategy_runs.control_store import (
     ControlStoreError,
     DispatchConflict,
 )
-from src.tools.path_utils import safe_run_dir
+from src.tools.path_utils import FileRoots, safe_run_dir
 
 __all__ = [
     "BacktestMaterializer",
@@ -227,7 +228,7 @@ def _prepare_run_dir(value: str) -> Path:
     if not candidate.is_absolute():
         raise BacktestPrepareError("invalid_input")
     try:
-        run_dir = safe_run_dir(value)
+        run_dir = safe_run_dir(value, roots=FileRoots.from_config(get_env_config().api))
     except ValueError as exc:
         raise BacktestPrepareError("invalid_input") from exc
     if (

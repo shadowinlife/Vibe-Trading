@@ -14,7 +14,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 import strategy_run_server
-from src.strategy_runs import execution_worker
 from src.strategy_runs.control_contract import (
     CONTRACT_VERSION,
     BacktestStartRequest,
@@ -65,12 +64,9 @@ def token_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
-def allow_temporary_run_root(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        execution_worker,
-        "safe_run_dir",
-        lambda value: Path(value).expanduser().resolve(),
-    )
+def allow_temporary_run_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Real fence, never a stub: a safe_run_dir stub masked the roots-signature regression.
+    monkeypatch.setenv("VIBE_TRADING_ALLOWED_RUN_ROOTS", str(tmp_path))
 
 
 @pytest.fixture

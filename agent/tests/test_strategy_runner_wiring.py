@@ -29,6 +29,8 @@ import pytest
 
 import src.tools as tools_module
 from src.api import scheduled_routes
+from src.config.accessor import get_env_config
+from src.product.tool_policy import ToolPolicy
 from src.scheduled_research.executor import ScheduledResearchExecutor
 from src.scheduled_research.models import JobStatus, ScheduledResearchJob
 from src.scheduled_research.store import ScheduledResearchJobStore
@@ -233,12 +235,15 @@ class _DummyIndex:
 class _StubChatLLM:
     """ChatLLM stand-in; the loop is stubbed, only ``aclose`` is reached."""
 
+    def __init__(self, **kwargs: object) -> None:
+        del kwargs
+
     async def aclose(self) -> None:
         """Release nothing: this stub owns no provider."""
 
 
-class _CapturingLoop:
-    """AgentLoop stand-in that records the registry and prompt it received."""
+class _CapturingRuntime:
+    """AgentRuntime stand-in that records the registry and prompt it received."""
 
     prompts: list[str] = []
     registries: list = []
@@ -253,6 +258,7 @@ class _CapturingLoop:
         persistent_memory,
         cancel_event=None,
         background_manager=None,
+        **kwargs: object,
     ) -> None:
         del (
             llm,
@@ -261,12 +267,13 @@ class _CapturingLoop:
             persistent_memory,
             cancel_event,
             background_manager,
+            kwargs,
         )
-        _CapturingLoop.registries.append(registry)
+        _CapturingRuntime.registries.append(registry)
 
     def run(self, *, user_message: str, history, session_id: str) -> dict[str, str]:
         del history, session_id
-        _CapturingLoop.prompts.append(user_message)
+        _CapturingRuntime.prompts.append(user_message)
         return {"status": "success", "content": _WORKFLOW_REPLY}
 
 
@@ -274,8 +281,8 @@ def _install_agent_stubs(
     monkeypatch: pytest.MonkeyPatch, captured: list[dict]
 ) -> None:
     """Replace the LLM/loop and record every ``build_registry`` call."""
-    _CapturingLoop.prompts = []
-    _CapturingLoop.registries = []
+    _CapturingRuntime.prompts = []
+    _CapturingRuntime.registries = []
     real_build_registry = tools_module.build_registry
 
     def _recording_build_registry(**kwargs):
@@ -285,7 +292,7 @@ def _install_agent_stubs(
     monkeypatch.setattr(tools_module, "build_registry", _recording_build_registry)
     monkeypatch.setattr("src.providers.chat.ChatLLM", _StubChatLLM)
     monkeypatch.setattr("src.memory.persistent.PersistentMemory", lambda: object())
-    monkeypatch.setattr("src.agent.loop.AgentLoop", _CapturingLoop)
+    monkeypatch.setattr("src.agent.runtime.AgentRuntime", _CapturingRuntime)
     monkeypatch.setattr(
         "src.config.loader.load_runtime_agent_config",
         lambda overrides=None: SimpleNamespace(mcp_servers={}),
@@ -314,6 +321,7 @@ def _session_service(
         store=SessionStore(tmp_path / "sessions"),
         event_bus=EventBus(),
         runs_dir=tmp_path / "runs",
+        policy=ToolPolicy.from_config(get_env_config()),
     )
 
 
@@ -457,12 +465,12 @@ def test_workflow_job_dispatches_the_allowlisted_six_section_prompt(
 
     assert len(captured) == 1, "the workflow dispatch built more than one registry"
     assert captured[0]["tool_allowlist"] == ALLOWED_STRATEGY_TOOLS
-    registry = _CapturingLoop.registries[0]
+    registry = _CapturingRuntime.registries[0]
     assert set(registry.tool_names) == set(ALLOWED_STRATEGY_TOOLS)
     assert not [name for name in registry.tool_names if name.startswith("trading_")]
 
-    assert len(_CapturingLoop.prompts) == 1
-    prompt = _CapturingLoop.prompts[0]
+    assert len(_CapturingRuntime.prompts) == 1
+    prompt = _CapturingRuntime.prompts[0]
     positions = [prompt.index(heading) for heading in PROMPT_SECTIONS]
     assert positions == sorted(positions), "the prompt sections are out of order"
     assert prompt.startswith("## Role")
