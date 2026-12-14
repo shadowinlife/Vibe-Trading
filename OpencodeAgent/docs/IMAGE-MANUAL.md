@@ -574,12 +574,15 @@ IMAGE=opencode-serve:v3.17.0-upstream-align-20261102 \
 ```
 
 > 2026-12-14 v3.24.0-entry-warmup-governance-20261214（opencode 1.19.6 + OMO 5.1.88）QEMU 离线实测
-> （`OFFLINE=1`、`STARTUP_BUDGET_S=300`、`REQUIRE_IMAGE=1`）：
-> 门禁四条标记齐全：listening **6.0s**、`strategy-run entry listening` **4.8s**、
-> `warmup complete`（首次 `/config` 200）**24.6s**、VT MCP connected **27.8s**；
+> （`OFFLINE=1`、`STARTUP_BUDGET_S=300`、`REQUIRE_IMAGE=1`；交付镜像 image ID `5915338b073a`，
+> 双仓同 digest `sha256:114ec08dd9dd…`）：
+> 门禁四条标记齐全：listening **7.1s**、`strategy-run entry listening` **5.6s**、
+> `warmup complete`（首次 `/config` 200）**25.5s**、VT MCP connected **28.9s**；
 > 另复核 entry `/health` 200。PASS。
 > **结构性改善（VT-IMG-0003）**：entry 并行启动后 `entry listening` 从 v3.17.0 串行的 **32.6s**
-> 降到 **4.8s**——entry `/health` 在 bootstrap 早期即可答，不再等 MCP 收敛（27.8s）。
+> 降到 **5.6s**——entry `/health` 在 bootstrap 早期即可答，不再等 MCP 收敛（28.9s）。
+> 代码复审（spec 轴）补修：entry 在 settle/warmup 期间死亡亦快速 FATAL（bootstrap 存活检查），
+> 闭合并行启动引入的快速失败盲窗。
 > 同镜像离线合同冒烟：`/health` 200、服务路由（`/strategy-runs/{id}`、`/backtest/prepare`）
 > 无 token 返回 401（鉴权门禁，非 404）、未注册路径 404（无 catch-all）——0013/0014 合同面零回归。
 > 字节码预烘：镜像内 1646 个 `.pyc`（`compileall`），VT 树对 opencode 只读 ⇒ 启动期零 `.pyc` 写盘。
