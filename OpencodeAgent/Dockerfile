@@ -154,6 +154,15 @@ COPY AGENTS.md /workspace/AGENTS.md
 # scope outranks global scope and would shadow this one.
 COPY --chown=opencode:opencode skills/ /home/opencode/.config/opencode/skills/
 
+# VT-STRAT-0018 R2 build gate: the adaptive engine inlines the ECharts vendor
+# copy verbatim; it must match vendor/manifest.json byte-for-byte. A flattened
+# symlink (55-byte path text from a core.symlinks=false checkout) once shipped
+# blank-chart reports — fail the build here instead. entrypoint.sh runs the
+# same script at startup (--repair) against mount shadowing / tampering.
+COPY scripts/check_vendor_integrity.py /opt/opencode-config/check_vendor_integrity.py
+RUN /opt/venv/bin/python3 /opt/opencode-config/check_vendor_integrity.py \
+        --skills-root /home/opencode/.config/opencode/skills
+
 COPY workspace/scripts/ /workspace/scripts/
 COPY workspace/cron_jobs/ /workspace/cron_jobs/
 
