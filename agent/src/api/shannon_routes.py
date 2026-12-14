@@ -8,7 +8,6 @@ from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from src.config.gildata_features import feature_available
-from src.tools.gildata_srv import call_srv_arguments
 
 
 class Holding(BaseModel):
@@ -46,6 +45,9 @@ def configured() -> bool:
 
 
 def invoke(arguments: dict) -> dict:
+    # gildata_srv pulls pandas via gildata_loader; deferred to request time.
+    from src.tools.gildata_srv import call_srv_arguments
+
     if not configured():
         raise HTTPException(503, "Shannon diagnosis is disabled or unavailable")
     try:

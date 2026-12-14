@@ -5,9 +5,9 @@ Deterministic by construction — no network anywhere:
 * the payoff route runs the REAL ``OptionsPayoffTool`` (pure math), so happy
   path, multi-leg, validation and tool-error mapping are exercised end to end;
 * greeks parity is asserted against a direct ``bs_greeks`` call;
-* the chain route's ``OptionsChainTool.execute`` is monkeypatched where the
-  route module binds it (``src.api.options_routes.OptionsChainTool``), so the
-  Yahoo I/O never happens.
+* the chain route's ``OptionsChainTool.execute`` is monkeypatched at its source
+  (``src.tools.options_chain_tool.OptionsChainTool``), which the handler imports
+  lazily at request time, so the Yahoo I/O never happens.
 
 Loopback ``TestClient`` (127.0.0.1) bypasses dev-mode auth, matching the
 convention in ``test_alpha_compare_api.py``.
@@ -192,7 +192,7 @@ def test_payoff_unexpected_tool_exception_maps_to_502(
     def explode(self: Any, **kwargs: Any) -> str:
         raise RuntimeError("payoff engine exploded")
 
-    monkeypatch.setattr("src.api.options_routes.OptionsPayoffTool.execute", explode)
+    monkeypatch.setattr("src.tools.options_payoff_tool.OptionsPayoffTool.execute", explode)
 
     r = _client().post("/options/payoff", json=_long_call_body())
 
@@ -257,7 +257,7 @@ def test_strategy_compare_unexpected_tool_exception_maps_to_502(
     def explode(self: Any, **kwargs: Any) -> str:
         raise RuntimeError("comparison engine exploded")
 
-    monkeypatch.setattr("src.api.options_routes.OptionsStrategyCompareTool.execute", explode)
+    monkeypatch.setattr("src.tools.options_strategy_compare_tool.OptionsStrategyCompareTool.execute", explode)
 
     r = _client().post("/options/strategy-compare", json=_strategy_compare_body())
 
@@ -343,7 +343,7 @@ def test_volatility_surface_unexpected_exception_maps_to_502(
     def explode(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("surface engine exploded")
 
-    monkeypatch.setattr("src.api.options_routes.implied_volatility_surface", explode)
+    monkeypatch.setattr("src.quantlib.volatility.implied_volatility_surface", explode)
 
     r = _client().post("/options/volatility-surface", json=_surface_body())
 
@@ -509,7 +509,7 @@ def test_surface_diagnostics_runs_real_computation_outside_the_event_loop(
         return diagnose_iv_surface(**kwargs)
 
     monkeypatch.setattr(
-        "src.api.options_routes.diagnose_iv_surface", record_loop, raising=False
+        "src.quantlib.volatility.diagnose_iv_surface", record_loop, raising=False
     )
     response = _client().post(
         "/options/volatility-surface/diagnostics", json=_surface_diagnostics_body()
@@ -526,7 +526,7 @@ def test_surface_diagnostics_unexpected_errors_do_not_leak_details(
         raise RuntimeError("internal diagnostic implementation detail")
 
     monkeypatch.setattr(
-        "src.api.options_routes.diagnose_iv_surface", explode, raising=False
+        "src.quantlib.volatility.diagnose_iv_surface", explode, raising=False
     )
     response = _client().post(
         "/options/volatility-surface/diagnostics", json=_surface_diagnostics_body()
@@ -564,7 +564,7 @@ def test_chain_success_returns_tool_envelope(monkeypatch: pytest.MonkeyPatch) ->
         seen.update(kwargs)
         return _OK_CHAIN
 
-    monkeypatch.setattr("src.api.options_routes.OptionsChainTool.execute", fake_execute)
+    monkeypatch.setattr("src.tools.options_chain_tool.OptionsChainTool.execute", fake_execute)
 
     r = _client().get(
         "/options/chain", params={"ticker": "AAPL", "expiration": 1765584000}
@@ -579,7 +579,7 @@ def test_chain_success_returns_tool_envelope(monkeypatch: pytest.MonkeyPatch) ->
 
 def test_chain_tool_failure_maps_to_502(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "src.api.options_routes.OptionsChainTool.execute",
+        "src.tools.options_chain_tool.OptionsChainTool.execute",
         lambda self, **kwargs: _ERR_CHAIN,
     )
 
@@ -593,7 +593,7 @@ def test_chain_missing_ticker_is_400(monkeypatch: pytest.MonkeyPatch) -> None:
     def explode(self: Any, **kwargs: Any) -> str:  # pragma: no cover - must not run
         raise AssertionError("tool must not be called for a blank ticker")
 
-    monkeypatch.setattr("src.api.options_routes.OptionsChainTool.execute", explode)
+    monkeypatch.setattr("src.tools.options_chain_tool.OptionsChainTool.execute", explode)
 
     client = _client()
     for params in ({}, {"ticker": ""}, {"ticker": "   "}):
@@ -665,7 +665,7 @@ def test_chain_optional_near_spot_count_passes_through(monkeypatch):
         seen.update(kwargs)
         return _OK_CHAIN
 
-    monkeypatch.setattr("src.api.options_routes.OptionsChainTool.execute", fake_execute)
+    monkeypatch.setattr("src.tools.options_chain_tool.OptionsChainTool.execute", fake_execute)
     response = _client().get("/options/chain", params={"ticker": "AAPL", "near_spot_count": 2})
     assert response.status_code == 200
     assert seen == {"ticker": "AAPL", "near_spot_count": 2}

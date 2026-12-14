@@ -50,11 +50,8 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from src.quantlib.options import bs_greeks
-from src.quantlib.volatility import diagnose_iv_surface, implied_volatility_surface
-from src.tools.options_chain_tool import OptionsChainTool
-from src.tools.options_payoff_tool import OptionsPayoffTool, _coerce_legs
-from src.tools.options_strategy_compare_tool import OptionsStrategyCompareTool
+# quantlib/options-tool imports (scipy + pandas/numpy backtest chain) are deferred
+# into the handlers/helpers below so api_server boot stays light.
 
 logger = logging.getLogger(__name__)
 
@@ -258,6 +255,9 @@ def _portfolio_greeks(payload: PayoffRequest) -> dict[str, float]:
     Conventions are ``bs_greeks``' native ones: theta per calendar day,
     vega/rho per 1 percentage point — no conversion applied.
     """
+    from src.quantlib.options import bs_greeks
+    from src.tools.options_payoff_tool import _coerce_legs
+
     legs = _coerce_legs([leg.model_dump(exclude_none=True) for leg in payload.legs])
     time_to_expiry = payload.expiry_days / 365.0
     totals = {key: 0.0 for key in _GREEK_KEYS}
@@ -319,6 +319,8 @@ def register_options_routes(
     @app.post("/options/payoff", dependencies=[Depends(require_auth)])
     async def options_payoff(payload: PayoffRequest) -> Response:
         """Tool-identical payoff analysis plus portfolio Greeks at entry."""
+        from src.tools.options_payoff_tool import OptionsPayoffTool
+
         params = _tool_params(payload)
         tool = OptionsPayoffTool()
         try:
@@ -344,6 +346,8 @@ def register_options_routes(
     @app.post("/options/strategy-compare", dependencies=[Depends(require_auth)])
     async def options_strategy_compare(payload: StrategyCompareRequest) -> Response:
         """Compare named strategies through the same tool as Agent and MCP."""
+        from src.tools.options_strategy_compare_tool import OptionsStrategyCompareTool
+
         tool = OptionsStrategyCompareTool()
         try:
             raw = await asyncio.to_thread(
@@ -367,6 +371,8 @@ def register_options_routes(
     @app.post("/options/volatility-surface", dependencies=[Depends(require_auth)])
     async def options_volatility_surface(payload: VolatilitySurfaceRequest) -> Response:
         """Build an observed/interpolated IV grid without fetching market data."""
+        from src.quantlib.volatility import implied_volatility_surface
+
         params = payload.model_dump(exclude_none=True)
         try:
             return await asyncio.to_thread(implied_volatility_surface, **params)
@@ -390,6 +396,8 @@ def register_options_routes(
         payload: SurfaceDiagnosticsRequest,
     ) -> Response:
         """Check original observed slices without changing the interpolation grid."""
+        from src.quantlib.volatility import diagnose_iv_surface
+
         try:
             result = await asyncio.to_thread(
                 diagnose_iv_surface, **payload.model_dump()
@@ -419,6 +427,8 @@ def register_options_routes(
         near_spot_count: int | None = Query(None, ge=1, le=60),
     ) -> Response:
         """Wrap ``OptionsChainTool`` (Yahoo network I/O, run in a thread)."""
+        from src.tools.options_chain_tool import OptionsChainTool
+
         if ticker is None or not ticker.strip():
             return JSONResponse(
                 status_code=400, content={"ok": False, "error": "ticker is required"}

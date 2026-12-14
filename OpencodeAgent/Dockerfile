@@ -38,6 +38,19 @@ RUN pip install --no-cache-dir -e /opt/vibe-trading/ || \
 # already ran at build time.
 RUN /opt/venv/bin/python3 -c "import sys; sys.path.insert(0, '/opt/vibe-trading/agent'); from mcp_server import mcp; print('VT MCP import OK')"
 
+# ── Pre-compile the VT Python tree (bytecode pre-bake) ───────────────────────
+# `pip install -e` does NOT byte-compile the source tree, so the first import of
+# every VT module pays a compile cost and writes a .pyc at runtime when the
+# directory is writable. Pre-compile the whole tree at build time and keep it
+# root-owned, read-only for the opencode runtime user: imports load the baked
+# .pyc (no first-import compile, no startup-window .pyc writes). a+rX makes the
+# .pyc world-readable and the dirs traversable without granting write; a stale
+# .pyc safely falls back to source compilation. The find assertion fails the
+# build if no bytecode was produced.
+RUN /opt/venv/bin/python3 -m compileall -q /opt/vibe-trading && \
+    chmod -R a+rX /opt/vibe-trading && \
+    test -n "$(find /opt/vibe-trading -name '*.pyc' -print -quit)"
+
 # html-report RM delivery: upload_report.py imports oss2 at module top, so the
 # uploader is dead without it. App-layer install (aliyun mirror from pip.conf,
 # tuna fallback) keeps the base image untouched.
@@ -102,12 +115,24 @@ RUN if [ "$PREBAKE_PLUGIN_SDK" = "1" ]; then \
     fi
 
 # ── Pre-bake the models catalog ─────────────────────────────────────────────
-# opencode reads ~/.cache/opencode/models.json from disk before any fetch, and
-# OPENCODE_DISABLE_MODELS_FETCH=1 (ENV below) stops the background refresh
-# loop — startup performs zero downloads. Rebuild the image to refresh the
-# catalog; override the env flag to empty to re-enable live refresh.
-RUN curl -sfL https://models.opencode.ai/api.json -o /home/opencode/.cache/opencode/models.json && \
-    chown opencode:opencode /home/opencode/.cache/opencode/models.json
+# opencode 1.19.x (packages/core/src/models-dev.ts) loads the catalog from disk
+# BEFORE any network fetch: populate() reads OPENCODE_MODELS_PATH (else the
+# HOME-derived cache file) and returns it; OPENCODE_DISABLE_MODELS_FETCH=1 then
+# gates both the fallback fetch and the 60-min background refresh. The live
+# fetch is itself already bounded (Effect.timeout 10s wrapping 2 retries), so
+# the old "unbounded zen-catalog /models hang" ops note (recorded on 1.18.30)
+# does not apply to 1.19.x — zenmux/ofox are catalog DATA, not fetch targets.
+# Bake the catalog to a HOME-independent absolute path and pin
+# OPENCODE_MODELS_PATH (ENV below) so a pod whose HOME differs from the image
+# user still loads it from disk; keep the ~/.cache copy for the default path.
+# The JSON gate fails the build if the download returned a non-catalog body.
+# Rebuild the image to refresh the catalog.
+RUN mkdir -p /opt/opencode && \
+    curl -sfL https://models.opencode.ai/api.json -o /opt/opencode/models.json && \
+    /opt/venv/bin/python3 -c "import json; json.load(open('/opt/opencode/models.json')); print('models catalog pre-bake OK')" && \
+    cp /opt/opencode/models.json /home/opencode/.cache/opencode/models.json && \
+    chown opencode:opencode /home/opencode/.cache/opencode/models.json && \
+    chmod a+r /opt/opencode/models.json
 
 # Immutable copy of the renderer inputs. The entrypoint falls back to this path
 # when a volume mount shadows /workspace/.opencode, so a masked workspace can
@@ -196,14 +221,21 @@ ENV LANGCHAIN_PROVIDER=dashscope \
 
 # Zero-download startup: suppress OMO telemetry (posthog + daily-active
 # claim), the models-catalog background refresh, and opencode auto-update
-# checks. To re-enable live catalog refresh, override the flag to empty:
-#   docker run -e OPENCODE_DISABLE_MODELS_FETCH= ...
+# checks. The catalog is pre-baked to /opt/opencode/models.json and pinned via
+# OPENCODE_MODELS_PATH (HOME-independent). OPENCODE_MODELS_URL points at a dead
+# loopback port as a fail-fast canary: if the disable flag is ever removed AND
+# the disk catalog is missing, the fetch fails instantly (ECONNREFUSED) instead
+# of hanging on a silently-dropped SNI connection. To re-enable live catalog
+# refresh, override BOTH the flag and the URL:
+#   docker run -e OPENCODE_DISABLE_MODELS_FETCH= -e OPENCODE_MODELS_URL=https://models.opencode.ai ...
 # OMO_VERSION is promoted to ENV so entrypoint.sh's fallback config stays in
 # sync with the pre-baked plugin cache automatically.
 ENV OMO_DISABLE_POSTHOG=1 \
     OMO_SEND_ANONYMOUS_TELEMETRY=0 \
     OPENCODE_DISABLE_MODELS_FETCH=1 \
     OPENCODE_DISABLE_AUTOUPDATE=1 \
+    OPENCODE_MODELS_PATH=/opt/opencode/models.json \
+    OPENCODE_MODELS_URL=http://127.0.0.1:1 \
     OMO_VERSION=${OMO_VERSION}
 
 EXPOSE 4096 8000

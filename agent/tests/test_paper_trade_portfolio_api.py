@@ -552,7 +552,7 @@ def test_saved_account_advance_rejects_portfolio_only_fields(
         def __init__(self) -> None:
             touched.append("constructed")
 
-    monkeypatch.setattr(paper_trade_routes, "PaperAccounts", _ForbiddenAccounts)
+    monkeypatch.setattr("src.tools.paper_trade.accounts.PaperAccounts", _ForbiddenAccounts)
     app = FastAPI()
     paper_trade_routes.register_paper_trade_routes(app)
     client = TestClient(app)

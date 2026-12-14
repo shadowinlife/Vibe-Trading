@@ -26,7 +26,7 @@ def client(monkeypatch, diagnosis):
     monkeypatch.setenv("VIBE_TRADING_GILDATA_FEATURES", "shannon")
     monkeypatch.setenv("GILDATA_TOKEN", "test-token")
     vendor = Mock(return_value=diagnosis)
-    monkeypatch.setattr(sr, "call_srv_arguments", vendor)
+    monkeypatch.setattr(gildata_srv, "call_srv_arguments", vendor)
     app = FastAPI()
     sr.register_shannon_routes(app, lambda: None)
     with TestClient(app) as test_client:
