@@ -10,6 +10,19 @@ category: tool
 
 Generate structured, professional-grade financial research reports. Follow the conventions used by securities firms and asset managers, and output complete Markdown reports that can be used directly for investment research reference.
 
+## Delivery (OpencodeAgent sandbox)
+
+When running inside the OpencodeAgent sandbox (the `html-report` skill and the
+RM upload chain are present), Markdown is the agent's work record, not the
+user deliverable: save it under `analysis/<id>/` and register it in
+`analysis/_index.json` (cross-session memory — never skip this), then render
+the same analysis as interactive HTML through the `html-report` skill (fixed
+templates or the adaptive engine) and deliver the uploaded `report_url` as a
+clickable link. The chat answer carries a summary plus the link, not the full
+Markdown paste. On other surfaces (Web chat, CLI, MCP) Markdown remains the
+report output. Backtest reports stay on the control plane Run Detail; never
+hand-write HTML for them.
+
 ## Saving and Delivering a PDF
 
 When the user requests a PDF, send the complete Markdown report to `write_file`
@@ -155,6 +168,9 @@ Clear action recommendation, including direction, position size, and time horizo
 
 ### Chart Substitute (Text Description + Data Table)
 
+For the Markdown work record and non-sandbox surfaces. The user-facing sandbox
+deliverable carries real interactive charts through the HTML delivery chain
+(see Delivery above), so this substitute is not the user's chart experience.
 Since Markdown output cannot embed images, use the following substitute:
 
 ```markdown

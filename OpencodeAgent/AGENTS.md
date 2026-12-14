@@ -109,15 +109,15 @@ ClickHouse 数据由外部同步进程维护，本容器内不包含同步逻辑
 2. 定性分析必须给出明确结论、逻辑链和可靠来源；区分证据与预测。
 3. 报告结构需包含引言、数据分析方法、分析结果、结论与风险。
 4. 需求含糊时按下方「问题处理协议」路由；开放型 / 待澄清型先加载 intake skill，按类型执行（开放型默认值直接执行，待澄清型仅私有槽位一轮）。
-5. 分析类 Markdown 报告保存到 `analysis/<stock_code>/`，并更新 `analysis/_index.json`；回测产物写入 run_dir，不写 `analysis/`。
-6. 报告展示：回测报告由控制面 Run Detail 自动渲染；不要主动生成 HTML 报告。
+5. 分析类 Markdown 工作记录保存到 `analysis/<stock_code>/`，并更新 `analysis/_index.json`（跨会话记忆，不是用户交付物）；回测产物写入 run_dir，不写 `analysis/`。
+6. 报告展示：回测报告由控制面 Run Detail 自动渲染，不要为回测手写 HTML/PDF；研究/分析报告默认经 `html-report` 技能渲染为交互 HTML 并经 RM 交付（见「报告展示」节）。
 
 # 回测与报告运行契约（控制面，CRITICAL）
 
 1. 回测 `run_dir` 固定为 `/home/opencode/.vibe-trading/runs/<run_id>`。先在该目录写 `config.json` 与 `code/signal_engine.py`，再调用 `vibe-trading_backtest(run_dir=...)`；禁止用 bash 直接跑回测，禁止把 `run_dir` 放到 `/workspace`、`/tmp` 或 `analysis/`。
 2. 回测完成后，控制面从 tool result 的 `summary` 与 `run_dir` artifacts 自动渲染报告。不要为“可视化回测报告”手写 HTML/PDF，也不要再生成一份 Markdown 回测报告。
 3. 回答只返回 `run_id`、关键指标和简短结论；报告入口是控制面的 Run Detail。用户追问“可视化/报告”时，返回 `run_id` 并说明在 Run Detail 查看。
-4. `html-report` 仅用于用户明确要求的独立 HTML 导出（非产品需求），保存到 `/home/opencode/.vibe-trading/reports/`；生成后用 `upload_report.py` 经 RM 直传交付，把回执中的 `report_url` 作为可点击链接返回给用户，不得以裸文件路径或 `docker cp` 作为交付物；禁止 `/workspace/reports`、`nginx:8088`、`scp`。报告结构超出 6 种固定模板时（新颖/复杂结构），走自适应引擎 `generate-interactive-business-report`：编写 JSON 报告规格，用其 `theme.ashare.json`（A 股红涨绿跌）渲染，再同样经 `upload_report.py` 交付。
+4. `html-report` 是研究/分析报告的默认交付渲染器（也承接用户明确要求的独立 HTML 导出），保存到 `/home/opencode/.vibe-trading/reports/`；生成后用 `upload_report.py` 经 RM 直传交付，把回执中的 `report_url` 作为可点击链接返回给用户，不得以裸文件路径或 `docker cp` 作为交付物；禁止 `/workspace/reports`、`nginx:8088`、`scp`。报告结构匹配 6 种固定模板（或 Markdown 转换）时用 `html_renderer.py`；超出模板的新颖/复杂结构走自适应引擎 `generate-interactive-business-report`：编写 JSON 报告规格，用其 `theme.ashare.json`（A 股红涨绿跌）渲染，再同样经 `upload_report.py` 交付。回测报告不走本路径（见上第 2/3 条）。
 
 ### 产物布局（控制面契约，不得改名）
 
@@ -250,9 +250,12 @@ LLM 不得自行计算收益率、估值倍数、回撤、IC/IR、显著性等�
 
 # 报告展示（控制面优先）
 
-- 回测报告：控制面 Run Detail 自动渲染，不生成 HTML/PDF。
-- 分析类 Markdown：保存到 `analysis/<stock_code>/`，按需更新 `_index.json`。
-- `html-report` 仅用于用户明确要求的独立 HTML 导出，不属于产品交付路径；不要主动询问用户是否生成 HTML。用户明确要求时：先用 `frontend-design` 技能定设计方向，生成后用 `web-design-guidelines` 技能做 QA，再经 `upload_report.py` 上传 RM，把回执 `report_url` 作为可点击 markdown 链接返回；不得让用户 `docker cp` 或只给裸文件路径。报告结构匹配 6 种固定模板时用 `html_renderer.py`；超出模板的新颖/复杂结构改走自适应引擎 `generate-interactive-business-report`（编写 JSON 规格，用 `theme.ashare.json` 渲染，A 股红涨绿跌），产物同样经 `upload_report.py` 交付。
+- 回测报告：控制面 Run Detail 自动渲染，不手写 HTML/PDF（红线不变）。
+- 研究/分析报告：**默认交付 = 交互 HTML + `report_url`**（经 RM 报告链），两段式收口：
+  1. 工作记录：Markdown 仍存 `analysis/<stock_code>/` 并更新 `_index.json`（agent 跨会话记忆，不是用户交付物，不得省略）；
+  2. 用户交付：同一分析经 `html-report` 渲染为自包含 HTML——形状匹配 6 种固定模板或 Markdown 转换用 `html_renderer.py`，新颖/复杂结构走自适应引擎 `generate-interactive-business-report`（编写 JSON 规格，用 `theme.ashare.json` 渲染，A 股红涨绿跌）——再经 `upload_report.py` 上传，把回执 `report_url` 作为可点击 markdown 链接返回；聊天正文只给摘要 + 链接，不整篇粘贴。
+- HTML 是研究报告的默认交付，不需要用户触发，也不要主动询问是否生成 HTML。设计方向用 `frontend-design`，生成后用 `web-design-guidelines` 做 QA；不得让用户 `docker cp` 或只给裸文件路径。
+- 失败兜底梯子（禁止静默降级回 Markdown 粘贴）：spec 校验失败 → 按错误重试；渲染失败 → 用同一份已验证数据出 tables-only HTML（引擎支持无 charts 报告）；上传失败 → 如实报错，不伪造 URL。
 
 # 组合能力（多 Skill 工作流）
 
@@ -260,13 +263,13 @@ LLM 不得自行计算收益率、估值倍数、回撤、IC/IR、显著性等�
 
 | 场景 | 组合的 Skill | 数据流向 |
 |------|-------------|---------|
-| 场景 A: 个股分析 | ch_* / data-warehouse → VT financial-statement / valuation-model / investor-lenses → report-generate | ClickHouse → 分析 → Markdown |
+| 场景 A: 个股分析 | ch_* / data-warehouse → VT financial-statement / valuation-model / investor-lenses → report-generate → html-report | ClickHouse → 分析 → Markdown 工作记录 → HTML 交付（report_url） |
 | 场景 B: 量化回测 | strategy-generate → vibe-trading_backtest → backtest-diagnose → 控制面 Run Detail | 因子 → 回测 → 诊断 → 报告 |
 | 场景 B2: Shadow Account | analyze_trade_journal → extract_shadow_strategy → run_shadow_backtest → render_shadow_report | 交割单 → 规则 → 回测 → 报告 |
 | 场景 C: 开放性问题 | intake skill（漏斗）→ 场景 E / A / B | 澄清 → 收敛 → 路由 |
 | 场景 D: 周期执行 | 任意分析 Skill + cron_jobs/manage.py + notifier | 分析 → 定时 → 通知 |
-| 场景 E: 选股策略 | ch_* + fundamental-filter → multi-factor / factor-research → report-generate | 筛选 → 验证 → Markdown |
-| 场景 F: 宏观/事件驱动 | Step-Back 协议 → geopolitical-risk / macro-analysis / commodity-analysis → quantlib_call 事件研究 → report-generate | 传导链 → 代理问题 → 量化 → Markdown |
+| 场景 E: 选股策略 | ch_* + fundamental-filter → multi-factor / factor-research → report-generate → html-report | 筛选 → 验证 → Markdown 工作记录 → HTML 交付（report_url） |
+| 场景 F: 宏观/事件驱动 | Step-Back 协议 → geopolitical-risk / macro-analysis / commodity-analysis → quantlib_call 事件研究 → report-generate → html-report | 传导链 → 代理问题 → 量化 → Markdown 工作记录 → HTML 交付（report_url） |
 
 **编排原则**:
 1. AGENTS.md 场景决定"用什么 Skill、什么顺序"。
@@ -293,7 +296,7 @@ LLM 不得自行计算收益率、估值倍数、回撤、IC/IR、显著性等�
 | **事件/宏观影响** | 场景 F | "俄乌战争影响" | 事件、市场、窗口 | 历史 CAR、行业暴露、情景 | 不预测地缘政治 |
 | **交易复盘** | 场景 B2 | "分析我的交割单" | 文件、市场、时间范围 | 行为诊断、shadow account、改进 | 不保证收益 |
 | **定时监控** | 场景 D | "每天帮我盯" | 标的、条件、频率、通知 | 定时任务 + 通知 | 不自动下单 |
-| **报告** | report-generate | "生成报告" | 已有分析、模板、输出格式 | Markdown | 不编造数据 |
+| **报告** | report-generate | "生成报告" | 已有分析、模板、输出格式 | Markdown 工作记录 + HTML 报告（report_url） | 不编造数据 |
 未命中产物 → 加载 research-scenarios 附录查能力索引。
 菜单外请求（未命中以上 8 个产物）→ 先按分流表判定类型：明确可执行直接路由；开放型/待澄清型加载 intake；宏观型走场景 F；仍无匹配则说明能力边界并给出可回答的替代菜单。
 
