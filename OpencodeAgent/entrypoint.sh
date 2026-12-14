@@ -70,8 +70,9 @@ shutdown_and_exit() {
     stop_children
     exit "$code"
 }
-# TERM/INT traps are installed once both children exist (see "Supervise both");
-# before that there is nothing to stop.
+# TERM/INT traps are installed right after both children are launched (the entry
+# starts in parallel with bootstrap); before that there is nothing to stop. The
+# EXIT cleanup trap below covers any earlier failure.
 
 # ── Cleanup trap ──────────────────────────────────────────────────────────────
 cleanup() {
@@ -452,6 +453,39 @@ OPENCODE_MCP_URL="http://127.0.0.1:4096/mcp?directory=${PROJECT_DIR}"
 opencode serve --port 4096 --hostname 0.0.0.0 &
 SERVER_PID=$!
 
+# ── Start the dedicated strategy-run entry in parallel with bootstrap ─────────
+# `agent/strategy_run_server.py` mounts only /health and the RM service routes
+# and never runs api_server's lifespan, so the F9 scheduler stays off. It is
+# started here — right after opencode serve, BEFORE the settle/warmup/MCP gate —
+# so the entry's /health answers as early as possible and is NOT prefixed on
+# `VT MCP connected`. opencode binds :4096 and the entry binds
+# ${VT_STRATEGY_RUN_PORT:-8000}: distinct ports, so a parallel start cannot
+# create a bind ambiguity. The entry bootstraps during the otherwise-idle
+# `sleep 20` settle window; the MCP gate below still fails the container FATAL
+# if the finance tool surface never connects (supervision semantics unchanged).
+VT_STRATEGY_RUN_HOST="${VT_STRATEGY_RUN_HOST:-0.0.0.0}"
+VT_STRATEGY_RUN_PORT="${VT_STRATEGY_RUN_PORT:-8000}"
+VT_STRATEGY_RUN_HEALTH_BUDGET_S="${VT_STRATEGY_RUN_HEALTH_BUDGET_S:-120}"
+case "$VT_STRATEGY_RUN_HEALTH_BUDGET_S" in
+    '' | *[!0-9]*)
+        echo "[entrypoint] WARNING: invalid VT_STRATEGY_RUN_HEALTH_BUDGET_S — using 120"
+        VT_STRATEGY_RUN_HEALTH_BUDGET_S=120
+        ;;
+esac
+
+echo "[entrypoint] starting strategy-run entry on ${VT_STRATEGY_RUN_HOST}:${VT_STRATEGY_RUN_PORT}"
+/opt/venv/bin/python /opt/vibe-trading/agent/strategy_run_server.py \
+    --host "$VT_STRATEGY_RUN_HOST" \
+    --port "$VT_STRATEGY_RUN_PORT" &
+ENTRY_PID=$!
+
+# Both children now exist: install the signal traps so a TERM/INT during
+# bootstrap stops both cleanly (the EXIT cleanup trap already covers earlier
+# failures). Installing them here, rather than after the MCP gate, means a
+# shutdown signal during the settle/warmup window is handled gracefully.
+trap 'shutdown_and_exit 143' TERM
+trap 'shutdown_and_exit 130' INT
+
 # First bootstrap of a fresh container performs one-time LOCAL init (plugin
 # module load, skill index build, db setup). It is CPU-only — no downloads,
 # everything is pre-baked in the image — but it blocks the first API request
@@ -461,6 +495,10 @@ SERVER_PID=$!
 # opencode 1.19.x can stall its first bootstrap when a request arrives before
 # local init finishes; let it settle before the warmup probe.
 sleep 20
+if ! pid_running "$ENTRY_PID"; then
+    echo "[entrypoint] FATAL: strategy-run entry exited during bootstrap settle"
+    exit 1
+fi
 if curl -sf --max-time "$VT_STARTUP_BUDGET_S" -u opencode:"${OPENCODE_SERVER_PASSWORD:-}" \
     "http://127.0.0.1:4096/config?directory=${PROJECT_DIR}" >/dev/null 2>&1; then
     echo "[entrypoint] warmup complete — first client request will be fast"
@@ -469,7 +507,11 @@ else
 fi
 
 if ! pid_running "$SERVER_PID"; then
-    echo "[entrypoint] ERROR: opencode serve exited before the strategy-run entry could start"
+    echo "[entrypoint] ERROR: opencode serve exited during bootstrap warmup"
+    exit 1
+fi
+if ! pid_running "$ENTRY_PID"; then
+    echo "[entrypoint] FATAL: strategy-run entry exited during bootstrap warmup"
     exit 1
 fi
 
@@ -505,6 +547,10 @@ until vt_mcp_connected; do
         echo "[entrypoint] FATAL: opencode exited before the VT MCP server connected"
         exit 1
     fi
+    if ! pid_running "$ENTRY_PID"; then
+        echo "[entrypoint] FATAL: strategy-run entry exited before the VT MCP server connected"
+        exit 1
+    fi
     if [ "$SECONDS" -ge "$MCP_DEADLINE" ]; then
         echo "[entrypoint] FATAL: VT MCP server 'vibe-trading' not connected within the ${VT_STARTUP_BUDGET_S}s startup budget — refusing to serve without the finance tool surface"
         curl -s -u "opencode:${OPENCODE_SERVER_PASSWORD:-}" "$OPENCODE_MCP_URL" 2>/dev/null || true
@@ -514,30 +560,6 @@ until vt_mcp_connected; do
     sleep 2
 done
 echo "[entrypoint] VT MCP connected — vibe-trading tools are in the model tool surface"
-
-# ── Start the dedicated strategy-run entry ────────────────────────────────────
-# `agent/strategy_run_server.py` mounts only /health and the two RM service
-# routes and never runs api_server's lifespan, so the F9 scheduler stays off.
-# It is started after opencode is warm on purpose: the entry's own bind failure
-# must be unambiguous (a shared port conflict can only be the entry's fault).
-VT_STRATEGY_RUN_HOST="${VT_STRATEGY_RUN_HOST:-0.0.0.0}"
-VT_STRATEGY_RUN_PORT="${VT_STRATEGY_RUN_PORT:-8000}"
-VT_STRATEGY_RUN_HEALTH_BUDGET_S="${VT_STRATEGY_RUN_HEALTH_BUDGET_S:-120}"
-case "$VT_STRATEGY_RUN_HEALTH_BUDGET_S" in
-    '' | *[!0-9]*)
-        echo "[entrypoint] WARNING: invalid VT_STRATEGY_RUN_HEALTH_BUDGET_S — using 120"
-        VT_STRATEGY_RUN_HEALTH_BUDGET_S=120
-        ;;
-esac
-
-echo "[entrypoint] starting strategy-run entry on ${VT_STRATEGY_RUN_HOST}:${VT_STRATEGY_RUN_PORT}"
-/opt/venv/bin/python /opt/vibe-trading/agent/strategy_run_server.py \
-    --host "$VT_STRATEGY_RUN_HOST" \
-    --port "$VT_STRATEGY_RUN_PORT" &
-ENTRY_PID=$!
-
-trap 'shutdown_and_exit 143' TERM
-trap 'shutdown_and_exit 130' INT
 
 # ── Gate startup on the entry's real /health ──────────────────────────────────
 # /health is unauthenticated by design (the RM token only guards the service

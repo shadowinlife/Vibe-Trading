@@ -4,7 +4,10 @@ from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.api.security import require_auth, require_settings_write_auth
-from src.tools.paper_trade.accounts import AccountConflict, PaperAccounts
+
+# paper_trade.accounts triggers the package __init__ -> .tool -> data/engine
+# (numpy/pandas); deferred into handlers so api_server boot stays light. The
+# package __init__ itself is untouched so MCP tool discovery still works.
 
 
 class CreateAccount(BaseModel):
@@ -25,6 +28,8 @@ class AdvanceAccount(BaseModel):
 
 
 def _call(fn, *args, **kwargs):
+    from src.tools.paper_trade.accounts import AccountConflict
+
     try:
         return fn(*args, **kwargs)
     except KeyError as exc:
@@ -38,22 +43,30 @@ def _call(fn, *args, **kwargs):
 def register_paper_trade_routes(app: FastAPI):
     @app.get("/api/paper-accounts", dependencies=[Depends(require_auth)])
     def list_accounts():
+        from src.tools.paper_trade.accounts import PaperAccounts
+
         return PaperAccounts().list()
 
     @app.post(
         "/api/paper-accounts", dependencies=[Depends(require_settings_write_auth)]
     )
     def create_account(body: CreateAccount):
+        from src.tools.paper_trade.accounts import PaperAccounts
+
         return _call(PaperAccounts().create, **body.model_dump())
 
     @app.get("/api/paper-accounts/{account_id}", dependencies=[Depends(require_auth)])
     def get_account(account_id: str):
+        from src.tools.paper_trade.accounts import PaperAccounts
+
         return _call(PaperAccounts().get, account_id)
 
     @app.get(
         "/api/paper-accounts/{account_id}/history", dependencies=[Depends(require_auth)]
     )
     def account_history(account_id: str):
+        from src.tools.paper_trade.accounts import PaperAccounts
+
         return _call(PaperAccounts().history, account_id)
 
     @app.post(
@@ -61,6 +74,8 @@ def register_paper_trade_routes(app: FastAPI):
         dependencies=[Depends(require_settings_write_auth)],
     )
     def advance_account(account_id: str, body: AdvanceAccount):
+        from src.tools.paper_trade.accounts import PaperAccounts
+
         return _call(PaperAccounts().advance, account_id, **body.model_dump())
 
     @app.post(

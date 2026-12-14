@@ -191,7 +191,7 @@ def test_api_and_cli_share_saved_account(service, monkeypatch, capsys, tmp_path)
     from cli.commands import paper_trade as cli
     import argparse
 
-    monkeypatch.setattr(routes, "PaperAccounts", lambda: service)
+    monkeypatch.setattr("src.tools.paper_trade.accounts.PaperAccounts", lambda: service)
     monkeypatch.setattr(cli, "PaperAccounts", lambda: service)
     app = FastAPI()
     routes.register_paper_trade_routes(app)
@@ -235,7 +235,7 @@ def test_api_and_cli_share_saved_account(service, monkeypatch, capsys, tmp_path)
 def test_api_write_auth_cannot_be_bypassed_by_read_auth(service, monkeypatch):
     from fastapi import HTTPException
 
-    monkeypatch.setattr(routes, "PaperAccounts", lambda: service)
+    monkeypatch.setattr("src.tools.paper_trade.accounts.PaperAccounts", lambda: service)
     app = FastAPI()
     routes.register_paper_trade_routes(app)
     app.dependency_overrides[routes.require_auth] = lambda: None

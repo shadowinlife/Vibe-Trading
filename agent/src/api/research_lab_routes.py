@@ -9,8 +9,8 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict
 
-from src.research_lab import service
-from src.research_lab.exports import build_walk_forward_folds_csv
+# research_lab service/exports pull pandas + the backtest loader chain; deferred
+# into handlers so api_server boot stays light.
 
 _TASKS: set[asyncio.Task] = set()
 _MAX_WORKERS = 2
@@ -27,10 +27,14 @@ def register_research_lab_routes(app: FastAPI, require_auth, require_write_auth)
 
     @app.get("/api/research-lab/catalog", dependencies=[Depends(require_auth)])
     async def catalog():
+        from src.research_lab import service
+
         return await asyncio.to_thread(service.catalog)
 
     @app.post("/api/research-lab/jobs", dependencies=[Depends(require_write_auth)], status_code=202)
     async def submit(payload: StudySubmission):
+        from src.research_lab import service
+
         if len(_TASKS) >= _MAX_WORKERS:
             raise HTTPException(429, "Two research jobs are already running; retry after one finishes")
         try:
@@ -44,6 +48,8 @@ def register_research_lab_routes(app: FastAPI, require_auth, require_write_auth)
 
     @app.get("/api/research-lab/jobs/{job_id}", dependencies=[Depends(require_auth)])
     async def get_job(job_id: str):
+        from src.research_lab import service
+
         try:
             return await asyncio.to_thread(service.get_job, job_id)
         except (ValueError, OSError) as exc:
@@ -51,6 +57,9 @@ def register_research_lab_routes(app: FastAPI, require_auth, require_write_auth)
 
     @app.get("/api/research-lab/jobs/{job_id}/report", dependencies=[Depends(require_auth)])
     async def report(job_id: str, format: Literal["json", "oos_equity_csv", "folds_csv"] = "json"):
+        from src.research_lab import service
+        from src.research_lab.exports import build_walk_forward_folds_csv
+
         try:
             state = service.get_job(job_id)
         except (ValueError, OSError) as exc:
