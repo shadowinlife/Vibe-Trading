@@ -502,7 +502,7 @@ docker logs opencode-web 2>&1 | grep "VT_MEMORY"
 docker logs opencode-web 2>&1 | grep "\[entrypoint\]"
 ```
 
-预期输出：
+预期输出（v3.24.0 起 entry 与 bootstrap 并行启动，entry 标记早于 warmup/MCP）：
 ```
 [entrypoint] Fixed venv python symlinks → /usr/bin/python3
 [entrypoint] opencode.json rendered from template → /home/opencode/.opencode/opencode.json
@@ -510,9 +510,21 @@ docker logs opencode-web 2>&1 | grep "\[entrypoint\]"
 [entrypoint] ClickHouse OK — warming schema cache
 [entrypoint] VT MCP server OK — <N> tools registered
 [entrypoint] VT_MEMORY=full, VT_MEMORY_MCP_TOOLS=1 → memory tools enabled
+[entrypoint] starting strategy-run entry on 0.0.0.0:8000
+strategy-run entry listening on 0.0.0.0:8000
 [entrypoint] warmup complete — first client request will be fast
 [entrypoint] VT MCP connected — vibe-trading tools are in the model tool surface
+[entrypoint] strategy-run entry /health OK → http://127.0.0.1:8000/health (<S>s after entrypoint start)
+[entrypoint] supervising opencode (pid=<P>) and strategy-run entry (pid=<Q>)
 ```
+
+> **启动时序（VT-IMG-0003，v3.24.0 起）**：strategy-run entry 在 `opencode serve` 之后、
+> `sleep 20` settle / `/config` warmup / VT MCP 门禁**之前**并行启动，因此 entry `/health`
+> 不再以 `VT MCP connected` 为前置（旧串行形态下 entry 要等 MCP 收敛后才启动，是 >300s
+> 暖机尾延迟的结构根因）。四标记语义不变：listening / warmup complete / VT MCP connected /
+> strategy-run entry listening 仍须齐全；MCP 门禁仍 FATAL（金融工具面未连接即拒绝服务），
+> 且现在并行 entry 若在门禁期间死亡也会快速失败。entry 与 opencode 端口不同（8000 vs 4096），
+> 并行启动无 bind 歧义。
 
 > 工具数由 entrypoint 在运行期统计（日志 `VT MCP server OK — N tools registered`），并可用 `tools/list` 复核；数量随 Vibe-Trading 基线版本与 `VT_MEMORY_MCP_TOOLS` 变化（置 `1`——本镜像默认——时额外 5 个 `memory_*` 工具），本文档不写死数字。口径见 §6.3。
 
@@ -561,6 +573,20 @@ IMAGE=opencode-serve:v3.17.0-upstream-align-20261102 \
   STARTUP_BUDGET_S=300 REQUIRE_IMAGE=1 ./scripts/check_startup_readiness.sh
 ```
 
+> 2026-12-14 v3.24.0-entry-warmup-governance-20261214（opencode 1.19.6 + OMO 5.1.88）QEMU 离线实测
+> （`OFFLINE=1`、`STARTUP_BUDGET_S=300`、`REQUIRE_IMAGE=1`）：
+> 门禁四条标记齐全：listening **6.0s**、`strategy-run entry listening` **4.8s**、
+> `warmup complete`（首次 `/config` 200）**24.6s**、VT MCP connected **27.8s**；
+> 另复核 entry `/health` 200。PASS。
+> **结构性改善（VT-IMG-0003）**：entry 并行启动后 `entry listening` 从 v3.17.0 串行的 **32.6s**
+> 降到 **4.8s**——entry `/health` 在 bootstrap 早期即可答，不再等 MCP 收敛（27.8s）。
+> 同镜像离线合同冒烟：`/health` 200、服务路由（`/strategy-runs/{id}`、`/backtest/prepare`）
+> 无 token 返回 401（鉴权门禁，非 404）、未注册路径 404（无 catch-all）——0013/0014 合同面零回归。
+> 字节码预烘：镜像内 1646 个 `.pyc`（`compileall`），VT 树对 opencode 只读 ⇒ 启动期零 `.pyc` 写盘。
+> 目录拉取防御：`OPENCODE_DISABLE_MODELS_FETCH=1` + `OPENCODE_MODELS_PATH=/opt/opencode/models.json`
+> （HOME 无关）+ `OPENCODE_MODELS_URL=http://127.0.0.1:1` fail-fast canary；离线启动零目录网络。
+> QEMU 数字只用于同环境前后对比，不代表 native amd64 生产时延；生产预算仍按 §10.4 startupProbe 口径。
+>
 > 2026-11-02 v3.17.0-upstream-align-20261102（opencode 1.19.3 + OMO 5.1.35）QEMU 离线实测
 > （`OFFLINE=1`、`STARTUP_BUDGET_S=300`、`REQUIRE_IMAGE=1`，命令见上）：
 > 门禁四条标记齐全：listening **6.6s**、`warmup complete`（首次 `/config` 200）**24.9s**、
