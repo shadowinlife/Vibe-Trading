@@ -4,7 +4,7 @@ description: mymain 与上游 main 的权威差异台账——独有功能 F1-F9
 type: delta
 status: active
 created: 2026-07-27
-updated: 2026-12-07
+updated: 2026-12-14
 tags: [branch, divergence, upstream, gates]
 related: [MYMAIN_README.md, ../AGENTS.md]
 ---
@@ -225,6 +225,19 @@ VT_MEMORY_MCP_TOOLS=1 python -c "import asyncio, mcp_server; print(len(asyncio.r
 | R2 ✅ | **A 股结构化检索替换引擎**（2026-09-27 立项，**2026-10-31 完成**：F13 以 6 个零 key skill 承接全部五类，gov.cn 政策用站内检索打通，不引入 DashScope/第三方 key；见 [F13 卡片](../features/f13-ashare-evidence-skills.md)） | nano-search-mcp 回退后（§5 2026-09-27 条），年报/半年报/季报全文、公告检索、监管处罚、机构调研/业绩说明会、gov.cn 行业政策失去专用通道；`web_search`（ddgs 多引擎）+ `get_research_reports` / `get_stock_news` 只覆盖通用检索与研报/新闻。候选方向：akshare 结构化接口（公告/研报已有部分封装）、tushare 扩展权限、自建 RSSHub 实例、或第三方金融检索 API。判据：可自部署、结构化返回（非仅网页快照）、覆盖上述五类、维护成本低于 nano-search 实测水平 |
 
 ## 5. 迭代笔记
+
+### 2026-12-14 VT-STRAT-0018 研究报告 HTML 交付 + ECharts vendor 回归修复（v3.24.1）
+
+- **需求与事故**：RM 0018（研究报告默认经 RM 报告链交付交互 HTML）+ incident-20261214（场景 F 合规产出 Markdown 粘贴 + 不可达 PNG；补救中发现自适应引擎 ECharts vendor 符号链接被压平，14 图表全空白）。ADR-052 产品裁决：Markdown 降为工作记录，回测 Run Detail 红线不变，产物类别门确定性。
+- **R2 根因确诊**：全局 `~/.gitconfig core.symlinks=false`（mtime 2026-11-26 12:43，晚于 v3.21.5 构建 11-25、早于 v3.22/v3.23 重建）→ 新 checkout 把 120000 符号链接写成 55B 路径文本 → build.sh 工作树上下文 `COPY skills/` 带病进镜像 → renderer 逐字内联 → `SyntaxError`、0 SVG。Docker COPY 本身保留符号链接；build.sh 自 F7 引入未变；`git archive` 只用于 VT 包 vendoring（保留符号链接），skills 走工作树正是受害面。
+- **R2 修复（spec 授权的物化选项）**：vendor 副本改为与 html-report 资产字节相同的真实文件（git blob 去重 `fa351dd1`，仓库零成本；镜像 +~1.1MB）；根 `.gitattributes` 双 bundle 标 `-text`（EOL 归一化免疫）。**坑**：core.symlinks=false 下 `git add -u` 保留 120000 mode、把 1.1MB 内容存为 link target → git archive pax linkpath >1MB → bsdtar 拒收、build.sh vendoring 失败；须 `git -c core.symlinks=true add` 完成 120000→100644 mode change。
+- **三道门 + renderer 兜底**：`OpencodeAgent/scripts/check_vendor_integrity.py`（stdlib）对账 manifest.json（sha256 `659dafd2…` / 1,121,884 B）**双副本**：build.sh 构建前 + Dockerfile `COPY skills/` 后 RUN（权威镜像门）+ entrypoint 启动 `--repair`（好副本自愈坏副本，双坏拒启；`VENDOR REPAIR FIRED` 标记被 `check_startup_readiness.sh` 判发布失败，堵「带病出厂、启动自愈」洞）。renderer 资源步检测 <1KB 相对路径指针 → 按 manifest `shared_with` 解析真 bundle + sha256 校验，不可解析 fail-loud（CSP hash 计算之前替换）。
+- **R3 上传运行时存在门**：`upload_report.py::assert_runtime_present` — chart 存在 = `data-chart-host`（自适应）或 `echarts.init(`（固定模板）；命中则要求内联 script 含 `_echarts_instance_` 标记且 ≥100KB，credential 请求前拒绝；tables-only 不受影响；prose 误报向量良性（两渲染器都无条件内联全量 bundle）。存在+尺寸 ≠ 完整性（截断大 bundle 由 sha256 门兜住）；阈值绑定 manifest 钉死的全量 build。
+- **R4 上传标题**：credential body 携带可选 `title`（HTML `<title>` unescape + 空白折叠 + 200 码点截断，对齐 RM Pydantic `max_length=200` 码点口径）；空/缺省保持空 body（旧 RM 忽略 body，report_id 缺省不变，无部署顺序约束）。
+- **R1 引导改路由**：AGENTS.md（报告展示节两段式收口 + 兜底梯子、回测契约第 4 项、场景表 A/E/F 产物列、产物索引报告行）、research-scenarios A/E/F 收口、html-report 能力式描述 + When to Use + 梯子第 9 条、report-generate 交付节（sandbox 限定）+ Chart Substitute 重定位、README 清单同步（AGENTS.md 423 行）。工作记录 `analysis/` + `_index.json` 不得省略；聊天只给摘要 + 可点击 report_url；禁止静默降级回 Markdown 粘贴。回测红线（Run Detail、不手写 HTML/PDF、可视化追问返回 run_id）原样保留。
+- **验证**：html-report **46 passed**（20 既有 + 26 新增）、OpencodeAgent **248 passed / 1 skipped**（含 17 vendor 门测试 + 6 warmup governance 既有）、VT skill catalog **932 passed**；RM 证据 spec.json（14 图表）渲染 **1,343,642 B**（字节数与 RM 产物逐字一致；sha 差异仅 base64 载荷键序），headless Chromium **14 SVG / 483 paths / 0 console errors**（与 RM 证据数值一致）；门 CLI 正例/压平负例/repair 三态实证；ruff clean、black@120 新增 hunks clean；两轴 code-review（Standards 发现已修、Spec PASS，.gitattributes 与 R3 判定机制两点在 PR 描述披露）。
+- **镜像**：`opencode-serve:v3.24.1-research-html-delivery-20261214`（linux/amd64，4.65 GB，image ID `sha256:e2dc1eb4a2a0…`）；构建门（Dockerfile RUN vendor 对账）PASS；启动门禁 PASS（OFFLINE=1、预算 300s：listening 6.1s、entry listening 4.8s、/config 200 24.7s、MCP 27.7s、entry /health 29.9s、镜像内 vendor OK、无 repair 标记）；镜像内门三态实证 + 最小 fixture 箱内渲染 1,174,772 B 过上传门。详见 MYMAIN_README 发布记录。
+- **交付**：fork PR [#28](https://github.com/shadowinlife/Vibe-Trading/pull/28)（feat/research-html-delivery → mymain，merge `64a2a3ee1`）+ 不可变 tag `v3.24.1-research-html-delivery-20261214`（已推送 fork）；RM 生产 E2E（A1-A6）待执行，本单不自宣 verified。基线注意：fork/mymain 当日已合入 v3.24.0 entry-warmup-governance（PR #27），本交付叠加其上。
 
 ### 2026-12-07 VT-STRAT-0017 签名回归修复（PR #26）+ 上游对齐 9aeed407c（+119 commit）
 

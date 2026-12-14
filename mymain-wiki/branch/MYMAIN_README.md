@@ -4,7 +4,7 @@ description: mymain 分支每次对齐/发布的 changelog——上游基线、�
 type: reference
 status: active
 created: 2026-08-11
-updated: 2026-12-07
+updated: 2026-12-14
 tags: [branch, release, changelog]
 related: [MYMAIN_DIVERGENCE.md]
 ---
@@ -33,6 +33,17 @@ related: [MYMAIN_DIVERGENCE.md]
   「发布 commit」字段，即可随时 `git diff <sha>` 追溯任意历史版本。
 
 ## 发布记录（新 → 旧）
+
+---
+
+### VT-STRAT-0018 研究报告 HTML 交付 + ECharts vendor 回归修复 · 2026-12-14 — v3.24.1-research-html-delivery-20261214
+
+- **发布 commit**：`64a2a3ee1`（fork PR [#28](https://github.com/shadowinlife/Vibe-Trading/pull/28) merge commit；提交序列 `5c1e2d760` R3+R4 上传门/标题 → `20e9bb9dd` R2 物化+三道门 → `03ef02647` R1 引导改路由 → docs）；不可变 tag `v3.24.1-research-html-delivery-20261214` 已推送 fork；`release/mymain` 移动 tag 本轮不移动（沿镜像交付惯例）
+- **基线**：fork/mymain `3973027cd`（v3.24.0 entry-warmup-governance，PR #27 当日合入）+ 本交付 4 commit；无上游对齐
+- **核心迭代**：① R1 研究/分析报告默认交付 = 交互 HTML + report_url（两段式收口：Markdown 工作记录留 `analysis/` + `_index.json`；聊天只给摘要 + 链接；兜底梯子禁止静默降级回 Markdown 粘贴），回测 Run Detail 红线不变，html-report 描述改能力式；② R2 根因 = 全局 `core.symlinks=false`（2026-11-26 起）checkout 期压平 vendor 符号链接 → v3.22/v3.23 镜像 14 图表空白；修复 = 物化字节相同真实副本（blob 去重 `fa351dd1` 零仓库成本，镜像 +~1.1MB）+ `.gitattributes -text` + `check_vendor_integrity.py` 三道门（build.sh 构建前 / Dockerfile COPY skills 后 RUN / entrypoint `--repair` 自愈，`VENDOR REPAIR FIRED` 被 readiness 判失败）+ renderer <1KB 指针兜底（shared_with 解析 + sha256 校验）；③ R3 上传运行时存在门（chart HTML 必须内联 `_echarts_instance_` 标记 ≥100KB 脚本，credential 前拒绝）；④ R4 credential body 可选 title（≤200 码点，空保持空 body 旧契约）
+- **验证**：html-report **46 passed**（20 既有 + 26 新增）、OpencodeAgent **248 passed / 1 skipped**（17 vendor 门 + 6 warmup governance）、VT skill catalog **932 passed**；RM 证据 spec.json（14 图表）渲染 **1,343,642 B**（字节数与 RM 产物一致），headless Chromium **14 SVG / 483 paths / 0 console errors**；门 CLI 正/负/repair 三态实证；ruff clean、black@120 新增 hunks clean；两轴 code-review 通过
+- **镜像**：`opencode-serve:v3.24.1-research-html-delivery-20261214`（linux/amd64，**4.65 GB**，image ID `sha256:e2dc1eb4a2a0…`），复用 base `opencode-serve-base:latest`（opencode 1.19.6 + OMO 5.1.88，本轮无版本升级）；VT vendor 自本交付树 `git archive`（物化 vendor 副本以 100644 真实文件入档）。**构建门 PASS**：Dockerfile `COPY skills/` 后 RUN `check_vendor_integrity.py` 输出 `vendor integrity OK: sha256 659dafd219f4… (1121884 bytes, both copies)`。**启动门禁 PASS**（`OFFLINE=1`、预算 300s、`REQUIRE_IMAGE=1`）：listening **6.1s**、entry listening **4.8s**（v3.24.0 并行启动保持）、首次 `/config` 200 **24.7s**、VT MCP connected **27.7s**、entry `/health` 200 **29.9s**、镜像内 vendor 双副本对账 OK、无 VENDOR REPAIR FIRED。**镜像内实证**：门三态（intact rc=0 → 压平 55B rc=1 fail-fast → `--repair` rc=0 + VENDOR REPAIR FIRED → 复核 rc=0）；最小 chart fixture 箱内渲染 **1,174,772 B**（内联 runtime ≥1MB）+ 自包含/运行时门 PASS。pip 层 alpaca-trade-api urllib3/websockets pin 冲突告警为既有上游依赖张力（非致命，安装成功，前版镜像同在）。registry 推送待 operator 批准（本 worktree 无 .env registry 配置，未推）
+- **RM 侧待办**：生产 E2E（A1-A6）后 0018 转 verified；池镜像 bump 与生产促进属运维窗动作
 
 ---
 

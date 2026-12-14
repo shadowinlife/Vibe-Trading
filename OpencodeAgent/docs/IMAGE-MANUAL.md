@@ -194,6 +194,15 @@ VT_SOURCE=vendor/Vibe-Trading ./build.sh --app --tag v3.2.0-mymain    # 预解�
 
 app 镜像构建时间约 5-8 分钟（基础镜像已缓存）。
 
+**ECharts vendor 完整性门（VT-STRAT-0018 R2）**：build.sh 在 docker build 前运行
+`scripts/check_vendor_integrity.py --skills-root skills`，对账
+`generate-interactive-business-report/vendor/manifest.json` 的 sha256/bytes 与**两份**
+bundle 副本（engine vendor + html-report 资产）；不符 fail-fast。Dockerfile 在
+`COPY skills/` 后 RUN 同一脚本（权威镜像门），entrypoint 启动时带 `--repair` 再查
+（好副本自愈坏副本，双坏拒启）。升级 ECharts bundle 必须同时更新两份副本 + manifest
+sha256/bytes；`.gitattributes` 已把两份 bundle 标 `-text`，任何 checkout 不做 EOL 归一化。
+启动期若触发 `VENDOR REPAIR FIRED`，`check_startup_readiness.sh` 判发布失败（镜像不得带病出厂）。
+
 ### 5.4 跨平台构建
 
 ```bash
@@ -564,7 +573,9 @@ print(f'MemoryGuard: OK' if hasattr(mcp, '_middleware') else 'MemoryGuard: MISSI
 `opencode serve` 会先绑定 `:4096`、再完成首次 `/config` bootstrap。该 bootstrap 若很慢，
 缺少 startupProbe 的 Pod 会过早 Ready，请求直接撞上 ReadTimeout。下面的脚本在**镜像**
 上量出「容器启动 → 首次认证 `GET /config` 返回 200」与「容器启动 → VT MCP 连接」的墙钟，
-把慢镜像和「能聊天但没有金融工具」的镜像都挡在打包阶段。
+把慢镜像和「能聊天但没有金融工具」的镜像都挡在打包阶段。自 VT-STRAT-0018 起还复核
+镜像内 ECharts vendor 双副本对账 manifest（不带 --repair），并把启动期
+`VENDOR REPAIR FIRED` 标记判为失败——靠启动自愈掩盖的坏镜像不得放行。
 
 ```bash
 cd OpencodeAgent
@@ -573,6 +584,17 @@ IMAGE=opencode-serve:v3.17.0-upstream-align-20261102 \
   STARTUP_BUDGET_S=300 REQUIRE_IMAGE=1 ./scripts/check_startup_readiness.sh
 ```
 
+> 2026-12-14 v3.24.1-research-html-delivery-20261214（opencode 1.19.6 + OMO 5.1.88）QEMU 离线实测
+> （`OFFLINE=1`、`STARTUP_BUDGET_S=300`、`REQUIRE_IMAGE=1`；交付镜像 image ID `e2dc1eb4a2a0`）：
+> 门禁四条标记齐全：listening **6.1s**、`strategy-run entry listening` **4.8s**、
+> `warmup complete`（首次 `/config` 200）**24.7s**、VT MCP connected **27.7s**；
+> 另复核 entry `/health` 200 **29.9s**。**新增 vendor 断言 PASS**：镜像内
+> `check_vendor_integrity.py` 输出 `vendor integrity OK: sha256 659dafd219f4… (1121884 bytes, both copies)`，
+> 无 `VENDOR REPAIR FIRED`。镜像内门三态实证：intact rc=0 → 压平 55B 路径文本 rc=1（fail-fast）
+> → `--repair` rc=0 + VENDOR REPAIR FIRED → 复核 rc=0；最小 chart fixture 箱内渲染
+> **1,174,772 B**（内联 runtime ≥1MB）+ 自包含/运行时存在门 PASS（VT-STRAT-0018 R2/R3）。
+> QEMU 数字只用于同环境前后对比，不代表 native amd64 生产时延。
+>
 > 2026-12-14 v3.24.0-entry-warmup-governance-20261214（opencode 1.19.6 + OMO 5.1.88）QEMU 离线实测
 > （`OFFLINE=1`、`STARTUP_BUDGET_S=300`、`REQUIRE_IMAGE=1`；交付镜像 image ID `5915338b073a`，
 > 双仓同 digest `sha256:114ec08dd9dd…`）：
