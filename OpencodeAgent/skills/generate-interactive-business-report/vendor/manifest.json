@@ -8,5 +8,5 @@
   "shared_with": "../../html-report/scripts/reports/assets/echarts.min.js",
   "bytes": 1121884,
   "sha256": "659dafd219f4db91efb12e6c59ba3a8a571f9917cd8d9075fb0df582d199e13f",
-  "note": "echarts.custom.min.js is a symlink to the html-report full UMD build, so both skills inline one shared ECharts bundle. The full build is a superset of the former tree-shaken custom build (echarts-entry.js kept for reference); the engine renders via SVGRenderer."
+  "note": "echarts.custom.min.js is a byte-identical real-file copy of the html-report full UMD build (materialized in git, VT-STRAT-0018: the former symlink was flattened to path text by core.symlinks=false checkouts). Both copies are reconciled against this manifest by OpencodeAgent/scripts/check_vendor_integrity.py at build and startup; a bundle upgrade must update BOTH files plus this sha256/bytes. The full build is a superset of the former tree-shaken custom build (echarts-entry.js kept for reference); the engine renders via SVGRenderer."
 }

@@ -328,3 +328,154 @@ def test_dry_run_rejects_external_script(box, capsys, monkeypatch):
         upload_report.main()
     assert excinfo.value.code == 1
     assert "not self-contained" in capsys.readouterr().err
+
+
+# ── VT-STRAT-0018 R3: runtime-presence gate ──────────────────────────────────
+
+RUNTIME_MARKER = "_echarts_instance_"
+# Synthetic runtime at bundle scale: the gate checks marker + size, not JS
+# semantics (the renderer and the sha256 build gate own those).
+FAKE_RUNTIME = f'/* echarts */ var s="{RUNTIME_MARKER}";' + "x" * (150 * 1024)
+CHART_HOST = '<div data-chart-root><div data-chart-host style="height:280px"></div></div>'
+# The incident's first-run artifact shape: chart hosts present, first script
+# is the flattened symlink's path text instead of the runtime.
+BAD_CHART_HTML = (
+    "<!DOCTYPE html><html><head><title>坏报告</title></head><body>"
+    + CHART_HOST
+    + "<script>../../html-report/scripts/reports/assets/echarts.min.js</script>"
+    + "</body></html>"
+)
+GOOD_CHART_HTML = (
+    "<!DOCTYPE html><html><head><title>好报告</title></head><body>"
+    + CHART_HOST
+    + f"<script>{FAKE_RUNTIME}</script>"
+    + "</body></html>"
+)
+
+
+def test_path_text_script_rejected_before_any_request(transport, box):
+    html_path, token_file = box
+    html_path.write_text(BAD_CHART_HTML, encoding="utf-8")
+    with pytest.raises(ValueError, match="no inline ECharts runtime"):
+        upload_report.upload_report(html_path, RM_URL, token_file)
+    assert transport.requests == []
+    assert RecordingBucket.instances == []
+
+
+def test_chart_html_with_small_marker_script_rejected(transport, box):
+    html_path, token_file = box
+    html_path.write_text(CHART_HOST + f"<script>var s='{RUNTIME_MARKER}';</script>", encoding="utf-8")
+    with pytest.raises(ValueError, match="no inline ECharts runtime"):
+        upload_report.upload_report(html_path, RM_URL, token_file)
+    assert transport.requests == []
+
+
+def test_chart_html_with_large_script_missing_marker_rejected(transport, box):
+    html_path, token_file = box
+    html_path.write_text(CHART_HOST + "<script>" + "x" * (150 * 1024) + "</script>", encoding="utf-8")
+    with pytest.raises(ValueError, match="no inline ECharts runtime"):
+        upload_report.upload_report(html_path, RM_URL, token_file)
+    assert transport.requests == []
+
+
+def test_fixed_template_init_marker_also_triggers_gate(transport, box):
+    html_path, token_file = box
+    html_path.write_text(
+        "<script>var c=echarts.init(document.getElementById('x'));</script>"
+        "<script>../../assets/echarts.min.js</script>",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="no inline ECharts runtime"):
+        upload_report.upload_report(html_path, RM_URL, token_file)
+
+
+def test_chart_html_with_inline_runtime_uploads(transport, box):
+    html_path, token_file = box
+    html_path.write_text(GOOD_CHART_HTML, encoding="utf-8")
+    result = upload_report.upload_report(html_path, RM_URL, token_file)
+    assert result["status"] == "ready"
+    assert len(transport.requests) == 2
+
+
+def test_tables_only_html_unaffected_by_runtime_gate(transport, box):
+    html_path, token_file = box  # the module HTML fixture has no chart markers
+    result = upload_report.upload_report(html_path, RM_URL, token_file)
+    assert result["status"] == "ready"
+
+
+def test_prose_mentioning_init_with_inline_runtime_passes(transport, box):
+    """Markdown code samples mentioning echarts.init stay uploadable: both
+    renderers inline the full bundle unconditionally, so the gate passes."""
+    html_path, token_file = box
+    html_path.write_text(
+        "<code>echarts.init(el)</code> 示例文本" + f"<script>{FAKE_RUNTIME}</script>",
+        encoding="utf-8",
+    )
+    result = upload_report.upload_report(html_path, RM_URL, token_file)
+    assert result["status"] == "ready"
+
+
+def test_dry_run_rejects_blank_chart_html(box, capsys, monkeypatch):
+    html_path, _ = box
+    html_path.write_text(BAD_CHART_HTML, encoding="utf-8")
+    monkeypatch.setattr("sys.argv", ["upload_report.py", str(html_path), "--dry-run"])
+    with pytest.raises(SystemExit) as excinfo:
+        upload_report.main()
+    assert excinfo.value.code == 1
+    assert "no inline ECharts runtime" in capsys.readouterr().err
+
+
+# ── VT-STRAT-0018 R4: upload title ───────────────────────────────────────────
+
+
+class TestExtractTitle:
+    def test_plain_title(self):
+        assert upload_report.extract_title("<title>AI 基建研究报告</title>") == "AI 基建研究报告"
+
+    def test_entities_unescaped(self):
+        assert upload_report.extract_title("<title>A &amp; B &lt;对比&gt;</title>") == "A & B <对比>"
+
+    def test_internal_whitespace_collapsed(self):
+        assert upload_report.extract_title("<title>  报告\n  标题  周报 </title>") == "报告 标题 周报"
+
+    def test_cjk_truncated_at_200_codepoints(self):
+        title = "研" * 250
+        extracted = upload_report.extract_title(f"<title>{title}</title>")
+        assert extracted == "研" * 200
+        assert len(extracted) == 200
+
+    def test_absent_title_is_empty(self):
+        assert upload_report.extract_title("<html><body>无标题</body></html>") == ""
+
+    def test_blank_title_is_empty(self):
+        assert upload_report.extract_title("<title>   \n </title>") == ""
+
+    def test_first_title_wins(self):
+        assert upload_report.extract_title("<title>第一个</title><title>第二个</title>") == "第一个"
+
+
+def test_credential_body_carries_title(transport, box):
+    html_path, token_file = box
+    html_path.write_text(
+        "<!DOCTYPE html><html><head><title>互联网泡沫与 AI 基建对比</title></head><body>报告</body></html>",
+        encoding="utf-8",
+    )
+    upload_report.upload_report(html_path, RM_URL, token_file)
+    credential_req = transport.requests[0]
+    assert json.loads(credential_req.data.decode("utf-8")) == {"title": "互联网泡沫与 AI 基建对比"}
+    assert credential_req.get_header("Content-type") == "application/json"
+
+
+def test_title_truncated_to_200_in_credential_body(transport, box):
+    html_path, token_file = box
+    html_path.write_text(f"<title>{'长' * 300}</title>", encoding="utf-8")
+    upload_report.upload_report(html_path, RM_URL, token_file)
+    body = json.loads(transport.requests[0].data.decode("utf-8"))
+    assert body == {"title": "长" * 200}
+
+
+def test_titleless_html_keeps_empty_credential_body(transport, box):
+    """Backward contract: no title -> empty body, old RM defaults to report_id."""
+    html_path, token_file = box
+    upload_report.upload_report(html_path, RM_URL, token_file)
+    assert transport.requests[0].data in (b"", None)

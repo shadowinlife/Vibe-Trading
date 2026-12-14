@@ -39,8 +39,8 @@ triggers:
    - 专家团队/多视角请求：按 AGENTS.md「Swarm 预设」表选择预设，调用前用 `vibe-trading_list_swarm_presets` 查 required variables；不要只报 `investment_committee`。
    - 内置方法用 `vibe-trading_list_skills` / `vibe-trading_load_skill` 发现。
 5. Step 4：交易时间内或用户问"现在能不能买/卖"时，补充 akshare/Yahoo/quote 近实时数据，给出实时信号与数据延迟说明。
-6. Step 5：完成后必须用 `report-generate` 生成标准报告。
-7. Step 6：报告由 `report-generate` 保存为 Markdown；不生成 HTML。
+6. Step 5：完成后必须用 `report-generate` 生成标准报告，Markdown 工作记录存 `analysis/<stock_code>/` 并更新 `_index.json`（跨会话记忆，不得省略）。
+7. Step 6：用户交付默认 = 交互 HTML：同一分析经 `html-report` 技能渲染（形状匹配 6 固定模板或 Markdown 转换用 `html_renderer.py`，否则走自适应引擎），`upload_report.py` 上传，回答把 `report_url` 作为可点击链接返回；聊天正文只给摘要 + 链接。失败按兜底梯子（spec 按错重试 → tables-only HTML → 上传失败如实报错），禁止静默降级回 Markdown 粘贴。
 8. Step 7：Skills 发现：询问是否需要了解当前可用的所有分析 Skills。
 
 > 输出结尾逐字复制以下四行，禁止改写日期；数据截止一律写 T-1：
@@ -173,9 +173,9 @@ triggers:
 
 **必须包含**：每层通过/淘汰名单、叙事阶段标注、资金流共振评分（⭐1-4）、仓位建议、止损/止盈规则、核心风险预警。
 
-- `report-generate`: 保存标准报告到 `analysis/screening_<date>/`
-- 更新 `analysis/_index.json`
-- 报告为 Markdown；不生成 HTML
+- `report-generate`: 保存 Markdown 工作记录到 `analysis/screening_<date>/`
+- 更新 `analysis/_index.json`（跨会话记忆，不得省略）
+- 用户交付默认 = 交互 HTML：经 `html-report` 技能渲染（固定模板或自适应引擎）+ `upload_report.py` 上传，回答把 `report_url` 作为可点击链接返回；聊天正文只给摘要 + 链接，失败按兜底梯子（spec 按错重试 → tables-only HTML → 上传失败如实报错），禁止静默降级回 Markdown 粘贴
 
 ### Step 6: 后续引导
 - 询问是否对 Top 标的做个股深入分析（→ 场景 A）
@@ -217,7 +217,7 @@ triggers:
    - 政策面 → `ashare-policy`（gov.cn 中央部委行业政策）；研报全文 → `ashare-research`；结构化研报列表与一致预期 → `get_research_reports`；通用外部信息 → `web_search` + `read_url`（仅限通用公网检索）；新闻 → `get_stock_news`
 3. 方法论声明（强制）：短窗口事件研究可靠；长周期影响仅作情景分析（MacKinlay 1997; Kothari & Warner 2007）。文献结论标注为文献结论，不作为预测。
 4. 输出遵守「防幻觉与诚实拒答纪律」：不可解部分用拒答模板；所有数字带 data-as-of。
-5. 完成后用 `report-generate` 保存 Markdown；不生成 HTML。
+5. 完成后用 `report-generate` 保存 Markdown 工作记录到 `analysis/<id>/` 并更新 `_index.json`（跨会话记忆，不得省略）；用户交付默认经 `html-report` 技能渲染交互 HTML 并 `upload_report.py` 上传，回答把 `report_url` 作为可点击链接返回（聊天正文只给摘要 + 链接；失败按兜底梯子：spec 按错重试 → tables-only HTML → 上传失败如实报错，禁止静默降级回 Markdown 粘贴）。
 
 > 输出结尾逐字复制以下四行，禁止改写日期；数据截止一律写 T-1：
 > **我假设了什么：** 本次实际生效的默认值，逐项列出

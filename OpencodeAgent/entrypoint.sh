@@ -391,6 +391,21 @@ SKILLS_ROOT="${HOME:-/home/opencode}/.config/opencode/skills"
 SKILLS_LOADED=$(find "$SKILLS_ROOT" -maxdepth 3 -name SKILL.md 2>/dev/null | wc -l | tr -d ' ')
 echo "[entrypoint] skills root=$SKILLS_ROOT loaded=$SKILLS_LOADED"
 
+# ── ECharts vendor integrity gate (VT-STRAT-0018 R2) ─────────────────────────
+# The adaptive report engine inlines the vendor ECharts copy verbatim; a
+# flattened symlink (path text) once shipped blank-chart reports. The
+# Dockerfile gates this at build time; this startup gate self-heals a
+# tampered/mount-shadowed copy from the manifest-valid sibling and refuses to
+# serve when both copies are bad. A repair firing is loud (VENDOR REPAIR
+# FIRED): check_startup_readiness.sh treats it as a release failure.
+if /opt/venv/bin/python3 /opt/opencode-config/check_vendor_integrity.py \
+    --skills-root "$SKILLS_ROOT" --repair; then
+    echo "[entrypoint] ECharts vendor integrity OK"
+else
+    echo "[entrypoint] FATAL: ECharts vendor integrity gate failed — refusing to serve blank-chart adaptive reports"
+    exit 1
+fi
+
 # ── Verify VT MCP server is importable ────────────────────────────────────────
 # FastMCP >=2 no longer exposes the private ``_tool_manager`` attribute, so try
 # the public ``list_tools()`` API first and fall back to import-only reporting.

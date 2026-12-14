@@ -1,0 +1,7 @@
+# ECharts bundles are byte-pinned by the adaptive engine's vendor/manifest.json
+# (sha256 + bytes, reconciled by OpencodeAgent/scripts/check_vendor_integrity.py).
+# Treat them as binary so no checkout ever applies EOL normalization
+# (VT-STRAT-0018: core.symlinks=false flattened the old vendor symlink;
+# core.autocrlf=true on Windows would corrupt a text-marked bundle the same way).
+OpencodeAgent/skills/generate-interactive-business-report/vendor/echarts.custom.min.js -text
+OpencodeAgent/skills/html-report/scripts/reports/assets/echarts.min.js -text

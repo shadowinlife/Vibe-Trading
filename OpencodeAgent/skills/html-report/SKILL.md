@@ -1,7 +1,8 @@
 ---
 name: html-report
 description: |
-  手工导出带 ECharts 的独立 HTML 文件（非产品报告路径），经 RM STS 直传交付可点击报告链接。Use when: 用户明确要求“生成一个独立 HTML 文件”、离线分享、非产品报告导出。
+  研究/分析报告的默认交付渲染器：渲染带 ECharts 的交互 HTML，经 RM STS 直传交付可点击报告链接（report_url）。Use when: 研究/分析场景收口需要交付报告（默认路径，无需用户说出 HTML），或用户明确要求独立 HTML 导出、离线分享。
+  回测报告禁止手写 HTML/PDF：控制面 Run Detail 是唯一入口，返回 run_id。
   支持 6 种专用模板：Vibe-Trading 回测、Alpha158 Walk-Forward、七看八问、基本面分析、缠论分析、信号报告。
   模板之外的任意报告结构走自适应引擎 generate-interactive-business-report：编写 JSON 报告规格渲染，同样经 upload_report.py 交付。
 argument-hint: "报告类型 + 股票代码"
@@ -11,6 +12,8 @@ triggers:
   - HTML 报告
   - 生成 HTML
   - html-report
+  - 研究报告交付
+  - 分析报告交付
 ---
 
 # HTML Report Skill
@@ -19,7 +22,11 @@ Use this skill to generate beautiful, interactive HTML reports with ECharts char
 
 ## When to Use
 
-Only when the user explicitly asks for a standalone HTML file. Product reports — including every backtest report — are rendered by the control plane from structured run data; do not generate HTML for them.
+Default delivery renderer for research/analysis reports: when a research scenario (A/E/F or any analysis close) produces a report, the user-visible deliverable is interactive HTML uploaded through RM — the user does not need to say "HTML". Also serves explicit standalone HTML export requests.
+
+Red line (unchanged): backtest reports are rendered by the control plane Run Detail from structured run data; never hand-write HTML/PDF for them — return the `run_id`.
+
+Two-stage close: the Markdown work record still goes to `analysis/<id>/` (+ `_index.json`, cross-session memory — never skip it); the HTML + `report_url` is the user deliverable. The chat answer carries a summary plus the clickable link, never the full report paste.
 
 ## Design Quality Workflow
 
@@ -130,6 +137,7 @@ Every generated HTML must follow these constraints:
    The script reads `RM_AGENT_API_URL` and the per-box agent token at `/home/opencode/.config/rm/agent-token`, requests a short-lived upload credential, PUTs the HTML to OSS via the internal endpoint, and confirms. Requires `oss2` (preinstalled in the image; see `requirements.txt`). Use `--dry-run` for a zero-network self-containment check.
 7. Return the printed `report_url` to the user as a clickable markdown link, e.g. `[查看报告](<report_url>)`. Record the `report_id` in `analysis/_index.json` under `rm_report_id`. The deliverable is the link — never a bare filesystem path, a `docker cp` instruction, or a fabricated localhost/nginx URL.
 8. If the upload fails, report the credential-free error honestly and do not fabricate a URL.
+9. Failure fallback ladder (no silent downgrade to a Markdown paste): spec validation errors → fix per the errors and retry; render failure → tables-only HTML from the same validated data (the engine supports chartless reports); upload failure → honest error, never a fabricated URL.
 
 ## Fallback: Markdown to HTML
 

@@ -18,6 +18,36 @@ from theme import load_theme, render_theme_css
 
 TOKEN = re.compile(r"\{\{([A-Z_]+)\}\}")
 
+# A flattened git symlink (core.symlinks=false checkout) leaves the link target
+# as small single-line path text. Detect that shape before it is inlined as JS.
+_PATH_POINTER = re.compile(r"^(?:\.\./|\./)[A-Za-z0-9_./-]+$")
+
+
+def _read_echarts_runtime(root: Path) -> str:
+    """Read the vendored ECharts runtime, self-healing a flattened symlink.
+
+    VT-STRAT-0018: inlining path text as JavaScript ships blank charts. When
+    the vendor file is a path pointer, resolve the real bundle through the
+    manifest's shared_with and verify its sha256; fail loud when unresolvable.
+    """
+    vendor_dir = root / "vendor"
+    runtime = (vendor_dir / "echarts.custom.min.js").read_text(encoding="utf-8")
+    candidate = runtime.strip()
+    if len(candidate) >= 1024 or not _PATH_POINTER.fullmatch(candidate):
+        return runtime
+    manifest = json.loads((vendor_dir / "manifest.json").read_text(encoding="utf-8"))
+    shared = (vendor_dir / manifest["shared_with"]).resolve()
+    try:
+        data = shared.read_bytes()
+    except OSError as error:
+        raise ValueError(f"ECharts vendor is a path pointer and shared_with is unreadable: {shared}") from error
+    resolved = data.decode("utf-8")
+    if _PATH_POINTER.fullmatch(resolved.strip()):
+        raise ValueError(f"ECharts vendor and shared_with are both path pointers: {shared}")
+    if hashlib.sha256(data).hexdigest() != manifest["sha256"]:
+        raise ValueError(f"ECharts shared_with bundle does not match manifest sha256: {shared}")
+    return resolved
+
 
 def hash_source(source):
     return "'sha256-" + base64.b64encode(hashlib.sha256(source.encode("utf-8")).digest()).decode("ascii") + "'"
@@ -42,7 +72,7 @@ def render_html_report(specification: dict, root: Path = None, theme_path: Path 
     )
     resources = {
         "REPORT_BASE_CSS": themed_css,
-        "ECHARTS_RUNTIME_JS": (root / "vendor" / "echarts.custom.min.js").read_text(encoding="utf-8"),
+        "ECHARTS_RUNTIME_JS": _read_echarts_runtime(root),
         "REPORT_CHARTS_JS": (root / "report-charts.js").read_text(encoding="utf-8"),
         "REPORT_INTERACTIONS_JS": (root / "report-interactions.js").read_text(encoding="utf-8"),
     }

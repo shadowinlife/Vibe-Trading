@@ -8,7 +8,7 @@
 # strategy-run entry；只测 opencode 会把「入口没起来」的镜像放行。
 # 本脚本在镜像打包阶段把「启动慢 / 入口缺失」挡住，避免把缺陷带到生产。
 #
-# 做六件事（不接真实 LLM，不使用任何真实凭据，不挂载 RM token）：
+# 做七件事（不接真实 LLM，不使用任何真实凭据，不挂载 RM token）：
 #   1. 用一次性的 dummy OPENCODE_SERVER_PASSWORD 启动容器；
 #   2. 等待日志出现 `opencode server listening`、`[entrypoint] warmup complete`、
 #      `[entrypoint] VT MCP connected` 与 `strategy-run entry listening` 四条标记；
@@ -20,7 +20,9 @@
 #      「镜像能跑但模型看不到 vibe-trading_* 工具」这一类缺陷；
 #   5. 计算「容器启动 → strategy-run entry /health 返回 200」的墙钟，同样用
 #      `docker exec curl` 复核（/health 无需 token，未挂载 token 也必须 200）；
-#   6. 标记缺失 / 任一首次 200 超过 STARTUP_BUDGET_S / 容器提前退出 → 非零退出；
+#   6. 镜像内复核 ECharts vendor 双副本对账 manifest（VT-STRAT-0018 R2），
+#      并把启动期 VENDOR REPAIR FIRED 标记视为失败（带病出厂不得放行）；
+#   7. 标记缺失 / 任一首次 200 超过 STARTUP_BUDGET_S / 容器提前退出 → 非零退出；
 #      无论成功失败都通过 trap 清理容器。
 #
 # 用法：
@@ -296,6 +298,21 @@ if [ "$ENTRY_HTTP_CODE" != "200" ]; then
     say "--- 容器日志（尾部） ---"
     docker logs --timestamps "$CID" 2>&1 | tail -n 40
     die "strategy-run entry /health 未返回 200（实际：${ENTRY_HTTP_CODE:-无响应}）"
+fi
+
+# VT-STRAT-0018 R2：镜像内 ECharts vendor 双副本必须对账 manifest（不带 --repair）。
+# 启动时若触发过 VENDOR REPAIR FIRED，说明镜像带病出厂（构建门被绕过）——
+# 就绪门禁必须失败，不能放行一个靠启动自愈掩盖缺陷的镜像。
+if docker exec "$CID" /opt/venv/bin/python3 /opt/opencode-config/check_vendor_integrity.py \
+    --skills-root /home/opencode/.config/opencode/skills; then
+    say "[ok] ECharts vendor integrity（双副本与 manifest 一致）"
+else
+    say "--- 容器日志（尾部） ---"
+    docker logs --timestamps "$CID" 2>&1 | tail -n 40
+    die "镜像内 ECharts vendor integrity 门失败（自适应报告将图表空白）"
+fi
+if docker logs "$CID" 2>&1 | grep -Fq "VENDOR REPAIR FIRED"; then
+    die "启动期触发 VENDOR REPAIR FIRED：镜像携带坏 vendor 副本出厂（构建门被绕过），拒绝放行"
 fi
 
 if awk -v value="$FIRST_200_S" -v budget="$STARTUP_BUDGET_S" 'BEGIN { exit !(value > budget) }'; then

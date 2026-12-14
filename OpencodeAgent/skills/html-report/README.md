@@ -12,7 +12,7 @@
 - **本地归档**: 复制到 `/home/opencode/.vibe-trading/reports/`
 - **RM 直传交付**: STS 临时凭据直传私有 OSS，回执含可点击 `report_url`（`docs/report-delivery.md`）
 - **自包含单文件**: ECharts 内联（vendored Apache-2.0 构建）+ 系统 CJK 字体，不透明源 CSP 下可渲染
-- **手工导出**: 仅用于用户明确要求的独立 HTML 文件；产品回测报告由控制面渲染
+- **默认交付**: 研究/分析报告的默认交付渲染器（交互 HTML + report_url，无需用户触发）；也承接用户明确要求的独立 HTML 导出；回测报告由控制面 Run Detail 渲染，禁止手写 HTML
 
 ## 适用范围
 
@@ -150,7 +150,7 @@ python scripts/reports/upload_report.py report.html --dry-run
 
 ## 归档位置
 
-手工导出文件写入 `/home/opencode/.vibe-trading/reports/`；产品回测报告由控制面从 `run_dir` 渲染，不走本 skill。
+研究交付与手工导出文件写入 `/home/opencode/.vibe-trading/reports/`；回测报告由控制面从 `run_dir` 渲染，不走本 skill。
 
 ## 安全说明
 

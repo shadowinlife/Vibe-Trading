@@ -133,6 +133,12 @@ else
     exit 1
 fi
 
+# VT-STRAT-0018 R2: reconcile the ECharts vendor copies against manifest.json
+# before the build context reaches Docker. A flattened symlink (55-byte path
+# text from a core.symlinks=false checkout) must fail here, not ship as a
+# blank-chart report. The Dockerfile RUNs the same gate on the image content.
+run python3 "$SCRIPT_DIR/scripts/check_vendor_integrity.py" --skills-root "$SCRIPT_DIR/skills"
+
 echo "=== Building app image: ${IMAGE_NAME}:${IMAGE_TAG} ==="
 run docker build \
   ${PLATFORM_ARG[@]+"${PLATFORM_ARG[@]}"} \
