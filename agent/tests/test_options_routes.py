@@ -509,7 +509,7 @@ def test_surface_diagnostics_runs_real_computation_outside_the_event_loop(
         return diagnose_iv_surface(**kwargs)
 
     monkeypatch.setattr(
-        "src.quantlib.volatility.diagnose_iv_surface", record_loop, raising=False
+        "src.quantlib.volatility.diagnose_iv_surface", record_loop
     )
     response = _client().post(
         "/options/volatility-surface/diagnostics", json=_surface_diagnostics_body()
@@ -526,7 +526,7 @@ def test_surface_diagnostics_unexpected_errors_do_not_leak_details(
         raise RuntimeError("internal diagnostic implementation detail")
 
     monkeypatch.setattr(
-        "src.quantlib.volatility.diagnose_iv_surface", explode, raising=False
+        "src.quantlib.volatility.diagnose_iv_surface", explode
     )
     response = _client().post(
         "/options/volatility-surface/diagnostics", json=_surface_diagnostics_body()

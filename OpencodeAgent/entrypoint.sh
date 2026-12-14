@@ -70,8 +70,9 @@ shutdown_and_exit() {
     stop_children
     exit "$code"
 }
-# TERM/INT traps are installed once both children exist (see "Supervise both");
-# before that there is nothing to stop.
+# TERM/INT traps are installed right after both children are launched (the entry
+# starts in parallel with bootstrap); before that there is nothing to stop. The
+# EXIT cleanup trap below covers any earlier failure.
 
 # ── Cleanup trap ──────────────────────────────────────────────────────────────
 cleanup() {
@@ -494,6 +495,10 @@ trap 'shutdown_and_exit 130' INT
 # opencode 1.19.x can stall its first bootstrap when a request arrives before
 # local init finishes; let it settle before the warmup probe.
 sleep 20
+if ! pid_running "$ENTRY_PID"; then
+    echo "[entrypoint] FATAL: strategy-run entry exited during bootstrap settle"
+    exit 1
+fi
 if curl -sf --max-time "$VT_STARTUP_BUDGET_S" -u opencode:"${OPENCODE_SERVER_PASSWORD:-}" \
     "http://127.0.0.1:4096/config?directory=${PROJECT_DIR}" >/dev/null 2>&1; then
     echo "[entrypoint] warmup complete — first client request will be fast"
@@ -503,6 +508,10 @@ fi
 
 if ! pid_running "$SERVER_PID"; then
     echo "[entrypoint] ERROR: opencode serve exited during bootstrap warmup"
+    exit 1
+fi
+if ! pid_running "$ENTRY_PID"; then
+    echo "[entrypoint] FATAL: strategy-run entry exited during bootstrap warmup"
     exit 1
 fi
 

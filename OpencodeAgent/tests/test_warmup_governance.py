@@ -8,7 +8,12 @@ Structural fixes for the intermittent >300s entry warmup tail latency:
     pays no first-import compile cost and writes no runtime ``.pyc``;
 (d) the strategy-run entry starts in parallel with opencode bootstrap, so its
     ``/health`` is not prefixed on ``VT MCP connected`` while the MCP gate keeps
-    its FATAL supervision semantics.
+    its FATAL supervision semantics; entry liveness is also checked during the
+    settle/warmup phase so a parallel entry death still fast-fails.
+
+(c) (scipy/pandas lazy imports off the boot path) is covered by the agent-side
+REST/contract tests and the boot import measurement, not by this image-wiring
+suite.
 
 These inspect the shipped files so a regression fails without a Docker build,
 matching ``test_entrypoint_supervision.py``. The runtime guarantees (zero
@@ -87,3 +92,11 @@ def test_signal_traps_installed_once_both_children_exist(entrypoint: str) -> Non
     term_trap = entrypoint.index("trap 'shutdown_and_exit 143' TERM")
     settle_sleep = entrypoint.index("\nsleep 20\n")
     assert entry_pid < term_trap < settle_sleep
+
+
+def test_entry_liveness_checked_during_bootstrap(entrypoint: str) -> None:
+    # (d) Parallel start must not open a fast-fail blind window: entry liveness is
+    # checked after the settle sleep and after the warmup probe, not only inside
+    # the MCP gate loop, so an entry death during bootstrap still FATALs promptly.
+    assert "strategy-run entry exited during bootstrap settle" in entrypoint
+    assert "strategy-run entry exited during bootstrap warmup" in entrypoint
