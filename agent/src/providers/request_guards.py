@@ -166,3 +166,29 @@ def _validate_explicit_headers(headers: Mapping[str, str], *, source: str) -> No
             raise RuntimeError(f"{source} produces a non-ASCII HTTP header ({name!r}). Use an ASCII-only header value.")
         if "\r" in value or "\n" in value:
             raise RuntimeError(f"{source} produces an invalid multiline HTTP header ({name!r}).")
+
+
+# The control-plane LLM egress proxy attributes every request by sandbox and
+# fail-closes with a unified 401 when the attribution header is missing. Only
+# the proxy endpoint receives the header; direct provider endpoints never do.
+_SANDBOX_ID_HEADER = "x-sandbox-id"
+
+
+def egress_attribution_headers(base_url: str | None, environment: Mapping[str, str]) -> dict[str, str]:
+    """Return the sandbox attribution header when base_url targets the LLM egress proxy.
+
+    Args:
+        base_url: Resolved provider base URL of the client being built.
+        environment: Environment snapshot carrying ``LLM_BASE_URL`` and ``HOSTNAME``.
+
+    Returns:
+        ``{"x-sandbox-id": HOSTNAME}`` in egress-proxy mode, otherwise empty. The
+        value is the pod ``HOSTNAME`` verbatim; the control plane maps it to its
+        stored sandbox id. Missing inputs skip injection rather than fabricate
+        an identity.
+    """
+    proxy_base = environment.get("LLM_BASE_URL", "")
+    sandbox_id = environment.get("HOSTNAME", "")
+    if not proxy_base or not sandbox_id or base_url != proxy_base:
+        return {}
+    return {_SANDBOX_ID_HEADER: sandbox_id}

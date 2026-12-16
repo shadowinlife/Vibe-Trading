@@ -14,7 +14,11 @@ from src.providers.adapters import deepseek
 from src.providers.adapters import openai as openai_adapter
 from src.providers.adapters.reasoning import _sends_top_level_reasoning_effort, _validate_moonshot_reasoning_effort
 from src.providers.registry import get_provider_capabilities, missing_api_key_hint
-from src.providers.request_guards import _validate_authorization_credential, _validate_explicit_headers
+from src.providers.request_guards import (
+    _validate_authorization_credential,
+    _validate_explicit_headers,
+    egress_attribution_headers,
+)
 from src.providers.settings import ProviderConfig, resolve_config
 
 
@@ -210,6 +214,11 @@ def build_llm(
             if custom_ua:
                 headers["User-Agent"] = custom_ua
         _validate_explicit_headers(headers, source=f"{caps.name} provider configuration")
+        kwargs["default_headers"] = headers
+    attribution = egress_attribution_headers(snapshot.base_url, snapshot.environment)
+    if attribution:
+        headers = {**(kwargs.get("default_headers") or {}), **attribution}
+        _validate_explicit_headers(headers, source="egress proxy attribution")
         kwargs["default_headers"] = headers
     disable_proxy = options.vibe_trading_disable_http_proxy
     if provider == "custom":
