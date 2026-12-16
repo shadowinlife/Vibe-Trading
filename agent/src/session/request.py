@@ -58,7 +58,11 @@ class SessionRequest:
                 fails.
         """
         seconds = self.timeout_seconds()
-        timeout = seconds if seconds > 0 else None
+        # Liveness is idle-based: a stream is stalled only when no new chunk
+        # arrives within the window. Total duration is not capped here so long
+        # analysis turns complete; the run stall watchdog (and, for swarm, the
+        # node task budget) remain the backstops. 0/negative disables the window.
+        idle_timeout = seconds if seconds > 0 else None
 
         def attempt():
             prepared = repair_provider_messages(messages)
@@ -66,7 +70,7 @@ class SessionRequest:
                 response = self.llm.stream_chat(
                     prepared, tools=tools, on_text_chunk=stream.on_text,
                     on_reasoning_chunk=stream.on_reasoning, on_waiting_chunk=stream.on_waiting,
-                    timeout=timeout, idle_timeout_s=timeout, should_cancel=self.cancel.is_set,
+                    timeout=None, idle_timeout_s=idle_timeout, should_cancel=self.cancel.is_set,
                 )
             except ProviderStreamError as error:
                 self.record_usage(run_dir, error.usage_metadata, current_iter, purpose="failed_stream")

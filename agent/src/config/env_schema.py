@@ -557,6 +557,10 @@ class AgentTuningConfig(_EnvBase):
     vibe_trading_tool_timeout_seconds: float = Field(
         alias="VIBE_TRADING_TOOL_TIMEOUT_SECONDS", default=1800.0,
     )
+    # Idle/read window for LLM streams: maximum seconds without a new chunk
+    # before a stall is raised (0/negative disables). Not a total-duration cap;
+    # long turns with continuous chunks complete. The run stall watchdog and the
+    # swarm node task budget remain the total backstops.
     vibe_trading_llm_timeout_seconds: float = Field(
         alias="VIBE_TRADING_LLM_TIMEOUT_SECONDS", default=300.0,
     )
