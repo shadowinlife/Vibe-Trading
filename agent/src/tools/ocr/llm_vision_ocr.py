@@ -191,10 +191,13 @@ class LlmVisionOcrEngine:
             return self._client
         from openai import OpenAI
 
+        from src.providers.request_guards import egress_attribution_headers
+
         self._client = OpenAI(
             api_key=config["api_key"],
             base_url=config["base_url"] or None,
             timeout=_OCR_TIMEOUT,
+            default_headers=egress_attribution_headers(config["base_url"], os.environ) or None,
         )
         self._client_config = dict(config)
         return self._client
