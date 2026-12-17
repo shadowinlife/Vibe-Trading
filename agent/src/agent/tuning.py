@@ -55,7 +55,7 @@ def _tool_timeout_seconds() -> float:
 
 
 def _llm_timeout_seconds() -> float:
-    """Return the per-call LLM timeout in seconds (0/negative disables)."""
+    """Return the LLM stream idle/read window in seconds (0/negative disables)."""
     return _setting("LLM_TIMEOUT_SECONDS", "vibe_trading_llm_timeout_seconds")
 
 

@@ -421,9 +421,11 @@ class NodeModel:
 
         Args:
             messages: Conversation sent to the provider.
-            timeout: Optional request timeout in seconds, capped by the remaining node budget.
-            idle_timeout_s: Idle timeout accepted for interface compatibility. The worker uses the
-                capped request timeout for both transport timeouts.
+            timeout: Optional total request cap in seconds, bounded by the remaining node task
+                budget. None leaves the node budget as the only total bound.
+            idle_timeout_s: Idle/read window in seconds between chunks, honored separately from the
+                total cap so long turns with continuous chunks are not cut. None falls back to the
+                total cap.
             on_text_chunk: Callback receiving each text delta.
             **kwargs: Additional keyword arguments forwarded to the provider.
 
@@ -434,7 +436,8 @@ class NodeModel:
             ProviderStreamError: If the stream fails. Its usage is recorded before it propagates.
         """
         remaining = max(0.001, self.stop.deadline - time.monotonic())
-        seconds = min(timeout, remaining) if timeout else remaining
+        total = min(timeout, remaining) if timeout else remaining
+        idle = idle_timeout_s if idle_timeout_s is not None else total
         self.partial = ""
 
         def on_text(delta):
@@ -452,7 +455,7 @@ class NodeModel:
         ):
             try:
                 result = self.llm.stream_chat(
-                    messages, timeout=seconds, idle_timeout_s=seconds, on_text_chunk=on_text, **kwargs,
+                    messages, timeout=total, idle_timeout_s=idle, on_text_chunk=on_text, **kwargs,
                 )
             except ProviderStreamError as exc:
                 self.account(messages, LLMResponse(usage_metadata=exc.usage_metadata))
