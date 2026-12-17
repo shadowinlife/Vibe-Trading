@@ -36,6 +36,17 @@ related: [MYMAIN_DIVERGENCE.md]
 
 ---
 
+### ClickHouse 语义层 57→139 表 + 静默读错口径修复 · 2026-12-17 — v3.24.4-semantic-layer-139-20261217
+
+- **发布 commit**：`90a0621c8`（fork PR [#31](https://github.com/shadowinlife/Vibe-Trading/pull/31) merge commit；提交序列 `9b2c865e4` schema+语义层 → `6441c9347` 消费侧单位/列名修复 → `8fe9267af` docs 级联）；不可变 tag `v3.24.4-semantic-layer-139-20261217` 推送 fork（指向镜像源 `8fe9267af`）；`release/mymain` 移动 tag 本轮不移动（沿镜像交付惯例）
+- **基线**：fork/mymain `38f9c7da9`（v3.24.3 stream-liveness，PR #30）+ 本交付 3 commit；无上游对齐。**承继在产 0019 出口归属头（PR #29 `e7cf1209d`）+ 0020 流超时活锁（PR #30 `38f9c7da9`）两修复**（RM 侧祖先链核验防回归）
+- **核心迭代**：① ashare 语义层 57→**139** 表（72 新表，14 域目录，INDEX + 139 逐表文档重生成，metadata 139 表/2401 列/490,536,900 行）；② 静默读错口径修复（资金流 ind_dc=元 / ind_ths·cnt_ths=亿元 / dc·ths=万元 / hsgt=百万元，单位 registry 补亿元 1e8·万亿元 1e12，周月线 pct_chg=原始小数）；③ 列名漂移修正（idx_daily_dc/idx_factor_pro/idx_quote_dc/stk_moneyflow_ths/stk_top_list 的 pct_change→pct_chg、stk_nineturn.trade_date Date 化、idx_weight 月末权重）；④ 连接器 get_valuation/get_adj_factor + ch_* 白名单覆盖 139 表
+- **验证**：镜像内确定性 **31/31**（INDEX/表文档/manifest=139、ch_* 注册 103、实库 ch_list_tables=139、列注释单位、registry factor）+ 端到端 agent 经 semantic-layer skill 答「139 张表」+「ind_ths=亿元」；ClickHouse 套件 202/11、语义层门禁 6/0 violations（详见 DIVERGENCE §5）。**启动门禁 PASS**（OFFLINE=1、预算 300s、REQUIRE_IMAGE=1）：listening 7.5s、entry listening 5.9s、首次 /config 200 25.8s、VT MCP connected 29.2s、entry /health 200 31.1s、vendor 双副本对账 OK（sha256 659dafd219f4…，1121884 bytes）、无 VENDOR REPAIR FIRED（QEMU 离线数字，仅同环境对比，非 native amd64 生产时延）
+- **镜像**：`opencode-serve:v3.24.4-semantic-layer-139-20261217`（linux/amd64，**4.65 GB**，**42 层**，image ID `sha256:657a65281ab0…`），复用 base `opencode-serve-base:latest`（opencode 1.19.6 + OMO 5.1.88，本轮无版本升级）；VT vendor 自 feat/semantic-layer-139 头 `8fe9267af` `git archive`。**registry 双仓推送完成（operator 批准）**：主仓 `registry.cn-huhehaote.aliyuncs.com/gm_1/opencode:v3.24.4-semantic-layer-139-20261217` + 副本 `registry.cn-hangzhou.aliyuncs.com/jiefengnewsv2/opencode:v3.24.4-semantic-layer-139-20261217`，双仓同 digest `sha256:ad6f600150271ac2ce2ac0ca9bbae04f01bfa6f88558f1ad27723c2ee3712e01`，远端 manifest inspect 复核（config digest = image ID `657a6528…`）
+- **RM 生产激活（2026-12-17，pool-only 运维窗，operator 镜像替换请求 + 验收）**：池模板 bump v3.24.4@ad6f6001（opencode-poc gen 42 rep 0 / mcp-long-task gen 25 rep 2），ImageCache `imc-bp196h76gn7rr6sh53n2` Ready；canary `tp6f5` claim 22.14s / imageID 逐字 / ImageCacheHit / VT MCP 103；**生产实库 E2E verify_sl139 31/31 + 新表抽样 7/7 + ind_ths=亿元口径 PASS**；真实用户零触碰、零残留。**verified_by = shadowinlife（owner 2026-12-17「验收, 执行后续任务」）**。部署记录 aliyun-acs-agent-service `deploy/prod/README.md` §7.62
+
+---
+
 ### VT-STRAT-0018 研究报告 HTML 交付 + ECharts vendor 回归修复 · 2026-12-14 — v3.24.1-research-html-delivery-20261214
 
 - **发布 commit**：`64a2a3ee1`（fork PR [#28](https://github.com/shadowinlife/Vibe-Trading/pull/28) merge commit；提交序列 `5c1e2d760` R3+R4 上传门/标题 → `20e9bb9dd` R2 物化+三道门 → `03ef02647` R1 引导改路由 → docs）；不可变 tag `v3.24.1-research-html-delivery-20261214` 已推送 fork；`release/mymain` 移动 tag 本轮不移动（沿镜像交付惯例）
