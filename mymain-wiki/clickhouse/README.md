@@ -4,7 +4,7 @@ description: F5（ClickHouse A 股数据源 + 语义层 Phase 0-2）的研究与
 type: reference
 status: active
 created: 2026-08-12
-updated: 2026-10-29
+updated: 2026-12-16
 tags: [clickhouse, data-source, semantic-layer]
 related: [../features/f5-clickhouse-data-source.md, ../branch/MYMAIN_DIVERGENCE.md]
 ---
@@ -30,15 +30,25 @@ llm_role 只读用户）+ 领域工具层为主通道 + sqlglot 守卫的受约�
 
 ## 代码与生成物（现行入口）
 
-> 以下五处是 2026-10-29 起的**现行入口**；本目录的 REPORT / RESEARCH / ITERATION_PLAN 是决策历史，不再逐表维护。
+> 以下为 2026-12-16 起的**现行入口**（139 表 / 14 域：market / moneyflow / margin / board / sector / index / finance / holder / fund / cb / macro / basic / cross / ops）；本目录的 REPORT / RESEARCH / ITERATION_PLAN 是决策历史，不再逐表维护。
 
 | 路径 | 作用 | 何时读 |
 |---|---|---|
-| `schema/clickhouse/metadata.json` | 生产库结构快照（57 表 / 1351 列 / 注释 / 行数 / 水位），生成器输入 | 确认某表/列是否存在 |
-| `schema/clickhouse/catalog/catalog.yaml` | 57 表语义契约（domain / grain / primary_key / date_column / asset_class / valuation / units / caveats / examples / related） | 写 SQL 前查表归属与口径 |
+| `schema/clickhouse/metadata.json` | 生产库结构快照（139 表 / 2401 列 / 有注释 1380 / 约 4.905 亿行 / 水位 2026-12-16），生成器输入 | 确认某表/列是否存在 |
+| `schema/clickhouse/catalog/catalog.yaml` | 139 表语义契约（14 域 / grain / primary_key / date_column / asset_class / valuation / units / caveats / examples / related） | 写 SQL 前查表归属与口径 |
 | `schema/clickhouse/catalog/rules.md` | R1–R8 判定规则：资产类别路由、ETF→指数、估值回退、空结果分诊、陈旧标注 | 遇到选表/口径歧义 |
+| `tools/clickhouse_export_metadata.py` | 从生产实库导出 `metadata.json`（自包含 HTTP，合并 `comments.yaml` 注释，仓库内可复跑） | 库结构变化后刷新快照 |
 | `tools/gen_semantic_layer.py` | 从 metadata + catalog 生成 agent 文档（幂等） | 改了契约或库结构后重生成 |
 | `tools/ci_semantic_layer_gate.py` | 一致性门禁（表/列/链接漂移即失败） | CI 或改完契约后 |
-| `OpencodeAgent/skills/semantic-layer/` | agent 消费入口：`INDEX.md` + 57 篇表文档 + `RULES.md` | agent 运行时检索 |
+| `OpencodeAgent/skills/semantic-layer/` | agent 消费入口：`INDEX.md` + 139 篇表文档（14 域）+ `RULES.md` | agent 运行时检索 |
 
-更新顺序：改库 → 重新导出 `metadata.json` → 改 `catalog.yaml` / `rules.md` → 跑生成器 → 跑门禁 → 提交生成物。
+更新顺序：刷新 `metadata.json`（`tools/clickhouse_export_metadata.py`）→ 改 `catalog.yaml` / `rules.md` → 跑生成器 → 跑门禁 → 提交生成物。
+
+## 口径红线（写 SQL 前先核；权威在 `schema/clickhouse/comments.yaml`）
+
+1. **资金流三套单位**：`stk_moneyflow` / `stk_moneyflow_dc` / `stk_moneyflow_ths` 金额 = **万元**；`stk_moneyflow_ind_dc` = **元**；`stk_moneyflow_ind_ths` / `stk_moneyflow_cnt_ths` = **亿元**；`stk_moneyflow_hsgt` 北向/南向 = **百万元**（2024-08-19 起 `north_money` 等为成交额语义，不是净流入）；`stk_hsgt_top10` / `stk_ggt_top10` = 元。
+2. `stk_weekly` / `stk_monthly` 的 `pct_chg` 是**原始小数**（×100 得 %），不是百分数。
+3. 5 表列名是 `pct_chg` 不是 `pct_change`：`idx_daily_dc`、`idx_factor_pro`、`idx_quote_dc`、`stk_moneyflow_ths`、`stk_top_list`。
+4. `stk_nineturn.trade_date` 是 `Date` + 月分区（原误建 String），主键含 `freq`。
+5. `idx_weight` 以 `index_code` 驱动（2026-12 起 API 强制）；股票指数权重**仅月末发布**，CSI H 系（债券/策略）仍日频；约 1.1 亿行。
+6. `fin_disclosure_date` 按季度批量发布（SLA 90 天，非日更）；`macro_slb_len` 上游停更于 2025-07-25（历史导入后转 seed）。

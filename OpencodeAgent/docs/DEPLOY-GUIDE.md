@@ -10,7 +10,7 @@
 | 部署目标机 | `120.26.181.156`（公网） | 阿里云 ECS，Alibaba Cloud Linux 8，systemd 托管 |
 | ├ 对外入口 | `http://120.26.181.156:4096` | **nginx**（`conf.d/opencode-web.conf`）：固定串码 Basic Auth（用户 `vibe`），注入后端凭证后反代 |
 | └ 内部服务 | `127.0.0.1:4097` | `opencode-web.service`：`opencode web`，**仅监听回环**，不直接暴露公网 |
-| ClickHouse 数据仓库 | `47.98.53.40`（公网）/ `172.24.165.51`（VPC 内网） | Docker 容器 `clickhouse`（clickhouse-server:24.8），HTTP `:8123` / native `:9000`，库 `ashare`（57 张表） |
+| ClickHouse 数据仓库 | `47.98.53.40`（公网）/ `172.24.165.51`（VPC 内网） | Docker 容器 `clickhouse`（clickhouse-server:24.8），HTTP `:8123` / native `:9000`，库 `ashare`（139 张表） |
 
 访问链路：浏览器/CLI → `http://120.26.181.156:4096`（nginx 校验串码，注入 `Authorization: Basic <opencode 后端凭证>`）→ `127.0.0.1:4097` opencode web → VT MCP server（`ch_*` 语义层工具经 `llm_role` 只读账户走 VPC 内网访问 `172.24.165.51:8123`）。
 
@@ -215,7 +215,7 @@ opencode run --attach "http://opencode:$OPENCODE_SERVER_PASSWORD@127.0.0.1:4097"
   "请依次调用 vibe-trading 的 memory_status 和 ch_list_tables 两个工具，各用一句话报告结果。"
 ```
 
-端到端预期：`memory_status` 返回 `status: ok`；`ch_list_tables` 返回 `ok: true, database: ashare, count: 57`。
+端到端预期：`memory_status` 返回 `status: ok`；`ch_list_tables` 返回 `ok: true, database: ashare, count: 139`。
 从外部机器访问：浏览器开 `http://120.26.181.156:4096`（用户 `vibe` + 串码）；CLI 用 `opencode run --attach "http://vibe:$OPENCODE_WEB_GATE_CODE@120.26.181.156:4096"`（nginx 代为注入后端凭证）。
 
 ## 9. 日常运维

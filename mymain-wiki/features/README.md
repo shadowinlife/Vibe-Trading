@@ -4,7 +4,7 @@ description: mymain 分支相对上游的独有功能索引。改代码前确认
 type: index
 status: active
 created: 2026-08-30
-updated: 2026-11-20
+updated: 2026-12-16
 tags: [index, features, mymain]
 related: [../branch/MYMAIN_DIVERGENCE.md]
 ---
@@ -22,7 +22,7 @@ related: [../branch/MYMAIN_DIVERGENCE.md]
 | F2 | MCP 记忆工具 | 五个 memory_* 工具经 MCP 面暴露（默认 OFF） | 上游无对应；贡献队列 ③ | [f2-mcp-memory-tools.md](f2-mcp-memory-tools.md) |
 | F3 | 回测反思钩子 | run_backtest 成功后 fire-and-forget 自动沉淀课程 | 上游为 prompt 驱动，机制不同；队列 ④ | [f3-backtest-reflect-hook.md](f3-backtest-reflect-hook.md) |
 | F4 | MemoryGuard + 项目目录存储 | FastMCP middleware 自动记忆（零 LLM）+ VT_MEMORY_BASE_DIR | 路径部分队列 ①；中间件部分队列 ⑤（先解决债务 D1/D2） | [f4-memory-guard.md](f4-memory-guard.md) |
-| F5 | ClickHouse A 股数据源 + 语义层 | CH 为 A 股首选数据源；语义层 Phase 0-2 含 ch_* 受约束查询通道；2026-10-29 起 agent 侧有 57 表目录 + RULES（F5 语义层 v2） | 个人部署独有，不回流 | [f5-clickhouse-data-source.md](f5-clickhouse-data-source.md) |
+| F5 | ClickHouse A 股数据源 + 语义层 | CH 为 A 股首选数据源；语义层 Phase 0-2 含 ch_* 受约束查询通道；2026-12-16 起 agent 侧有 139 表 / 14 域目录 + RULES（F5 语义层 v2） | 个人部署独有，不回流 | [f5-clickhouse-data-source.md](f5-clickhouse-data-source.md) |
 | F7 | OpencodeAgent harness 层 | opencode + omo + 本仓库 MCP 的独立部署 harness（2026-09-27 起主循环直连 VT MCP 全工具面；子代理层与 nano-search-mcp 已回退） | 个人部署独有，不回流 | [f7-opencode-agent.md](f7-opencode-agent.md) |
 | F8 | ~~opencode 引擎桥~~ **已移出（2026-09-27）** | 前端兼容路线（SessionService 置换 + 多租户）整体移至 `mymain-engine-bridge` 分支独立演进；mymain = 纯粹 opencode + omo + VT MCP 路线 | 卡片为冻结墓碑；scheduled_research wrapper 作为纯 MCP 增量保留本分支（队列 ⑦②） | [f8-engine-bridge.md](f8-engine-bridge.md)（archived） |
 | F9 | 策略库与调度 | 版本化策略快照 + code/workflow 双门就绪 + 复用定时研究的排程；Web 策略库与排程页 | 本地 mymain 已合入（81df3a992），未回上游；P1 入口/状态/工具已交付（F10-F12） | [f9-strategy-library-scheduling.md](f9-strategy-library-scheduling.md) |

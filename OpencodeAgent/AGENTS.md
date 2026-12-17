@@ -53,14 +53,14 @@
 ## ClickHouse 语义层（交互式 SQL 首选通道）
 
 **语义层目录（任何 ClickHouse 取数前必读）**：`/home/opencode/.config/opencode/skills/semantic-layer/INDEX.md`
-- 57 张表逐表说明（粒度 / 主键 / 日期列类型 / 单位 / 权威性 / 坑 / 示例 / 全列清单）。
+- 139 张表逐表说明（14 域：market 行情估值 / moneyflow 资金流 / margin 两融 / board 龙虎榜打板 / sector 板块概念 / index 指数 / finance 财务 / holder 股东股权 / fund 基金ETF / cb 可转债 / macro 宏观 / basic 标的基础 / cross 跨市场筹码 / ops 运维；粒度 / 主键 / 日期列类型 / 单位 / 权威性 / 坑 / 示例 / 全列清单；库快照 2026-12-16）。
 - `/home/opencode/.config/opencode/skills/semantic-layer/RULES.md` 是**判定规则**：ETF↔指数、估值降级阶梯、空结果四分法、范围过大、过期标注、列名与单位。
 - 文档由 `tools/gen_semantic_layer.py` 从库结构生成；**不要手改**。目录只描述库，实时列名仍以 `ch_describe_table` 为准。
 
 VT 内置三个 ClickHouse 语义层工具，是 LLM 交互式取数的**首选通道**：
 | 工具 | 能力 |
 |------|------|
-| `ch_list_tables` | 57 张 ashare 表（55 业务 + 2 运维）的目录，含表级 COMMENT 与行数量级；库内 COMMENT 覆盖率约 33%，缺注释的表以语义层目录为准 |
+| `ch_list_tables` | 139 张 ashare 表（135 业务 + 4 运维）的目录，含表级 COMMENT 与行数量级；列 COMMENT 覆盖 1380/2401（约 58%），缺注释的列以语义层目录为准 |
 | `ch_describe_table` | 单表列名/类型/排序键/分区键 + 样例行 |
 | `ch_query` | 受守卫的只读 SELECT：sqlglot AST 解析（无法完全分类即拒绝执行）、外层 SELECT 强制注入/钳制 `LIMIT 500`、结果约 50KB 上限并附截断声明、append-only 审计日志、30 秒超时 |
 

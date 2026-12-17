@@ -29,7 +29,7 @@ related: [MYMAIN_README.md, ../AGENTS.md]
 | **F2** | MCP 记忆工具 | 五个 MCP 工具 memory_save / recall / reinforce / reflect / status；never-raise dict 包络适配层；memory-lifecycle SKILL 工作流 | `agent/src/memory/mcp_adapter.py`（新增）、`agent/mcp_server.py`（注册段）、`agent/src/skills/memory-lifecycle/SKILL.md` | `VT_MEMORY_MCP_TOOLS`（默认 OFF；当前分支 OFF=98 / ON=103 = 上游基数 86 + 3 个语义层 ch_* 工具 + 1 个 scheduled_research wrapper + 3 个策略库工具 promote/evaluate/schedule + 5 个 RM 调度工具 list/pause/resume/delete/retarget；ON 另加 5 个 memory_* 工具） | 上游无 MCP 面记忆工具（上游 MCP 面现为 86，含 research_lab 与 paper_trade_reconcile） |
 | **F3** | 回测反思钩子 | `run_backtest` 成功后 fire-and-forget 提取 run_card 课程（MCP 与 in-process 入口均覆盖，非致命）；附延迟基准（bench marker，p50<200ms / p95<500ms）与 5 会话并发测试 | `agent/src/tools/backtest_tool.py`（钩子段）、`agent/tests/memory/test_latency_bench.py`、`test_concurrent_mcp.py`、`conftest.py`、`pyproject.toml` | 随 F1 联动 | 上游 post-backtest attribution 是 prompt 驱动，机制不同 |
 | **F4** | MemoryGuard + 项目目录存储 | FastMCP middleware：工具调用后自动 memory_save + memory_reflect（零 LLM）；`VT_MEMORY_BASE_DIR` 支持记忆存项目目录；默认路径跟随 `get_runtime_root()`（`VIBE_TRADING_HOME` 感知） | `agent/src/memory/memory_guard.py`（新增）、`agent/src/memory/persistent.py`（`_default_memory_base`）、`agent/src/config/env_schema.py`（`MemoryConfig.base_dir`） | middleware **无条件注册**（债务 D1） | 上游 memory 仍锚定 `~/.vibe-trading`（上游对 persistent.py 的改动——FTS5 排序衰减、FTS5 tokenizer 下限——均不同关注面，两者并存） |
-| **F5** | ClickHouse A 股数据源 + 语义层 | CH HTTP connector + OHLCV loader（DataLoaderProtocol）+ 基本面 Provider（回退 Tushare）+ 四只资金流工具 CH 优先回退；A 股 chain 与路由以 clickhouse 为首选。**语义层 Phase 0–2**（2026-08-12，2026-10-29 扩展为 v2）：57 表（55 业务 + 2 运维）DDL 快照 + 9 表 444 列 COMMENT + 单位 registry（`clickhouse_units.py`）+ 显式 199 列（`clickhouse_columns.py`）+ `get_valuation` + llm_role 受约束灵活性通道（`ch_list_tables` / `ch_describe_table` / `ch_query`，sqlglot AST 守卫） | `agent/src/clickhouse_connector.py`、`agent/backtest/loaders/clickhouse.py`、`agent/src/tools/clickhouse_fallbacks.py`、`schema/clickhouse/`、`agent/src/tools/clickhouse_query_tool.py`、`agent/src/tools/clickhouse_explore_tools.py`、`agent/src/tools/valuation_tool.py` 等 168 文件（含 2026-10-29 语义层 v2） | `CLICKHOUSE_*`（DataConfig）；灵活性通道 `CLICKHOUSE_LLM_USER` / `CLICKHOUSE_LLM_PASSWORD` | 个人部署独有，不回流 |
+| **F5** | ClickHouse A 股数据源 + 语义层 | CH HTTP connector + OHLCV loader（DataLoaderProtocol）+ 基本面 Provider（回退 Tushare）+ 四只资金流工具 CH 优先回退；A 股 chain 与路由以 clickhouse 为首选。**语义层 Phase 0–2**（2026-08-12，2026-10-29 v2，2026-12-17 扩至 139 表）：139 表（135 业务 + 4 运维）DDL 快照 + 83 表 1380 列 COMMENT + 14 域语义目录（`catalog/catalog.yaml` → `gen_semantic_layer.py` 生成 INDEX/tables）+ 单位 registry（`clickhouse_units.py`，含资金流万元/元/亿元三套口径与北向百万元）+ 显式 199 列（`clickhouse_columns.py`）+ `get_valuation`/`get_adj_factor` + metadata 仓库内导出器（`clickhouse_export_metadata.py`）+ llm_role 受约束灵活性通道（`ch_list_tables` / `ch_describe_table` / `ch_query`，sqlglot AST 守卫） | `agent/src/clickhouse_connector.py`、`agent/backtest/loaders/clickhouse.py`、`agent/src/tools/clickhouse_fallbacks.py`、`schema/clickhouse/`、`agent/src/tools/clickhouse_query_tool.py`、`agent/src/tools/clickhouse_explore_tools.py`、`agent/src/tools/valuation_tool.py` 等 168 文件（含 2026-10-29 语义层 v2） | `CLICKHOUSE_*`（DataConfig）；灵活性通道 `CLICKHOUSE_LLM_USER` / `CLICKHOUSE_LLM_PASSWORD` | 个人部署独有，不回流 |
 | **F5-L1** | 本地数据优先与来源完整性 | 全读取路径矩阵；A 股 CH T-1 + 公开当日 federation 及逐腿 provenance；run-card/frozen schema 兼容来源往返；no-network loader fail-closed；frozen enrichment fail-closed；auto/CH benchmark 走规范 CH-first seam 并记录 benchmark_source；Native/Runner 共享 scrubbed env；flow 实际/组件来源；详见 [本地数据优先主矩阵](../clickhouse/LOCAL_FIRST_DATA_ACCESS.md) | `agent/backtest/source_contract.py`、`agent/backtest/runner.py`、`agent/backtest/benchmark.py`、`agent/backtest/loaders/clickhouse.py`、`agent/src/core/runtime_env.py`、`agent/src/market_data.py`、`agent/src/strategy_runs/native_supervisor.py` | `source=clickhouse` 仍为 CH_PREFERRED；冻结 enrichment 非空配置直接拒绝；CH 密码仍不进入生成代码子进程 | 个人部署独有，不回流；L1 795 项相关回归通过，独立 gate APPROVE；RC digest `sha256:0464f4ff…7a28` |
 | **F7** | OpencodeAgent harness 层 | opencode + omo + 本仓库 MCP 的独立部署 harness（Docker 镜像 `opencode-serve`）：问题处理协议（明确/开放/待澄清/宏观四类分流，Least-to-Most 收敛漏斗 + Step-Back 拆分 + 单轮 ≤3 问轮次预算）、防幻觉与诚实拒答纪律（数字溯源三来源、弃权一等公民、五要素拒答模板）、escape-top 微观结构信号（CH 数据层 + 7 门验证框架）、三层选股、VT 联邦行情 scanner、cron + 钉钉通知基础设施；**2026-09-27 起 opencode 主循环直接集成 VT MCP 全工具面**（12 领域子代理层与 nano-search-mcp 经验证不够有效已回退，通用检索由 VT `web_search` 承接、A 股结构化检索为已知缺口，见 §5 与 §4.6） | `OpencodeAgent/`（整目录，源自独立仓库 vibetrading-opencode-instruct，2026-08-17 引入） | 容器 env（`CLICKHOUSE_*` / `CLICKHOUSE_LLM_*` / `DASHSCOPE_API_KEY` 等，见 `OpencodeAgent/.env.example`） | 个人部署独有，不回流；消费 F5 语义层（ch_* 工具）与 F1–F4 记忆能力 |
 | **F8** | ~~opencode 引擎桥~~ **已移出本分支（2026-09-27）** | SessionService 接缝置换 + 多租户基础设施 = 前端兼容路线，整体移至 `mymain-engine-bridge` 分支独立演进（两线零兼容/零相互索引）；mymain 树内不再含 `agent/src/opencode_bridge/`、tenant 容器栈与相关 env。原 F8 附带产出 `scheduled_research` MCP wrapper 作为纯 MCP 面增量**保留本分支**（见队列 ⑦） | 历史代码见 `backup/mymain-pre-rebase-20260926` 与引擎桥线；本 wiki f8 卡为冻结墓碑。**2026-10-10 线废弃封存**：worktree 已移除，`mymain-engine-bridge`/`backup/engine-bridge-pre-rebase-20260918`/`wip/opencode-llm-proxy-20261010`（含渲染事故修复 WIP 封存提交 `1b9a1140`）为只读档案 | — | 分支特有，不回流；上游候选 ⑦①③ 随引擎桥线**一并废弃**（② wrapper 已留存本分支） |
@@ -106,21 +106,22 @@ python -m pytest agent/tests/memory/ agent/tests/test_persistent_memory.py \
   agent/tests/test_memory_orphan_recovery.py agent/tests/test_memory_gc.py \
   agent/tests/test_env_schema.py -q
 
-# ClickHouse 套件（F5 原始 3 文件 + 语义层 Phase 0–2 + 连接器健康/日期漂移回归）——基线 168 passed / 11 skipped（skip = 需真实 CH 连接；2026-12-01 实测）
+# ClickHouse 套件（F5 原始 3 文件 + 语义层 Phase 0–2 + 连接器健康/日期漂移回归 + 139 表口径/连接器 accessor 回归）——基线 202 passed / 11 skipped（skip = 需真实 CH 连接；2026-12-17 实测，CLICKHOUSE_HOST=127.0.0.1:1 离线避免网络超时；上一轮 168/11 为 2026-12-01 口径）
 python -m pytest agent/tests/test_clickhouse_loader.py \
   agent/tests/test_clickhouse_connector_health.py \
   agent/tests/test_clickhouse_fundamentals.py agent/tests/test_clickhouse_flow.py \
   agent/tests/test_clickhouse_anchor.py agent/tests/test_clickhouse_query_guard.py \
   agent/tests/test_clickhouse_semantic_tools.py agent/tests/test_clickhouse_unit_conversions.py \
   agent/tests/test_clickhouse_units.py agent/tests/test_tushare_fallbacks.py \
-  agent/tests/test_valuation_tool.py -q
+  agent/tests/test_valuation_tool.py agent/tests/test_clickhouse_unit_calibers.py \
+  agent/tests/test_clickhouse_connector_accessors.py -q
 
 # ClickHouse schema 门禁（DDL 导出/注释门禁单测 + comments.yaml 覆盖门禁）——基线 53 passed / 1 skipped + exit 0（2026-12-01 实测）
 python -m pytest tools/test_ci_clickhouse_comments_gate.py \
   tools/test_clickhouse_apply_comments.py tools/test_clickhouse_export_ddl.py -q
 python tools/ci_clickhouse_comments_gate.py
 
-# 语义层一致性门禁（57 表契约 vs metadata vs 生成物）——基线 6 passed / 0 violations + exit 0（2026-12-01 实测）
+# 语义层一致性门禁（139 表契约 vs metadata vs 生成物）——基线 6 passed / 0 violations + exit 0（2026-12-17 实测；上一轮 57 表为 2026-12-01 口径）
 python -m pytest tools/test_semantic_layer_gate.py -q
 python tools/ci_semantic_layer_gate.py
 
@@ -225,6 +226,18 @@ VT_MEMORY_MCP_TOOLS=1 python -c "import asyncio, mcp_server; print(len(asyncio.r
 | R2 ✅ | **A 股结构化检索替换引擎**（2026-09-27 立项，**2026-10-31 完成**：F13 以 6 个零 key skill 承接全部五类，gov.cn 政策用站内检索打通，不引入 DashScope/第三方 key；见 [F13 卡片](../features/f13-ashare-evidence-skills.md)） | nano-search-mcp 回退后（§5 2026-09-27 条），年报/半年报/季报全文、公告检索、监管处罚、机构调研/业绩说明会、gov.cn 行业政策失去专用通道；`web_search`（ddgs 多引擎）+ `get_research_reports` / `get_stock_news` 只覆盖通用检索与研报/新闻。候选方向：akshare 结构化接口（公告/研报已有部分封装）、tushare 扩展权限、自建 RSSHub 实例、或第三方金融检索 API。判据：可自部署、结构化返回（非仅网页快照）、覆盖上述五类、维护成本低于 nano-search 实测水平 |
 
 ## 5. 迭代笔记
+
+### 2026-12-17 ClickHouse 语义层 57→139 表同步（feat/semantic-layer-139）
+
+- **需求**：生产侧 `ch-ashare-sync` 10000 积分升级后 `ashare` 库 67→139 表（72 新表，11 提交 `f129c19..a863b64`）；VT 消费侧语义层停在 2026-10-29 的 57 表快照，LLM 看不到新数据且部分单位口径已变（不同步会静默读错）。交接：`$TMPDIR/handoff-vt-semantic-layer-20261217.md`。
+- **schema 快照**：`schema/clickhouse/` 同步生产 139 DDL（含 `stk_nineturn.trade_date` String→Date+月分区 I15、5 表 `pct_change`→`pct_chg`：idx_daily_dc/idx_factor_pro/idx_quote_dc/stk_moneyflow_ths/stk_top_list）+ `comments.yaml`（83 表 1380 列）+ `table_manifest.json`。
+- **metadata 导出器**：新增 `tools/clickhouse_export_metadata.py`（自包含 HTTP，读 `.env`，合并 comments.yaml 注释，按 date_column 取 min/max 水位）；从生产实库导出 `metadata.json` = **139 表 / 2401 列 / 有注释 1380 / 490,536,900 行**，水位 2026-12-16。抽查行数与交接逐项吻合（stk_daily_basic 14.6M / stk_adj_factor 15M / stk_nineturn 14.1M / fund_nav 29.6M / idx_weight 110M）。
+- **语义目录**：`catalog/catalog.yaml` 扩至 139 表 / **14 域**（market/moneyflow/margin/board/sector/index/finance/holder/fund/cb/macro/basic/cross/ops）；`rules.md` R1–R8 保留 + 新增 R9（资金流三套单位）/R10（停更与发布节奏），R2 改「先查库内 ETF→指数映射（dim_etf_index_map/etf_index）」、R7 改 pct_chg 统一（例外 idx_sw_daily.pct_change / stk_moneyflow_mkt_dc.pct_change_sh/sz / stk_ggt_top10.p_change）；`gen_semantic_layer.py` 选表速查更新；重新生成 INDEX + 139 篇 tables 文档。
+- **静默读错修复（最高优先级）**：资金流三套单位以 comments.yaml 为准——`stk_moneyflow_ind_dc`=**元**、`ind_ths`/`cnt_ths`=**亿元**、`dc`/`ths`=万元、`hsgt`=百万元（生产 SKILL.md 对 ind_dc/ind_ths/cnt_ths 误标万元，已纠正）；单位 registry `_YUAN_MULTIPLIERS` 补 **亿元(1e8)**（VT 权威 + 生产副本一起改，longest-unit-first 排序）；`stk_weekly`/`stk_monthly.pct_chg`=原始小数(ratio)；`clickhouse_fallbacks.py` stk_top_list `pct_change`→`pct_chg`；`source_registry.py` 3 个 idx 表 SourceField 同步；`idx_weight` index_code 驱动/股票指数权重仅月末发布（I12）；`fin_disclosure_date` 季度性 SLA90；`macro_slb_len` 停更 2025-07-25。
+- **连接器/工具**：`clickhouse_connector.py` 新增 `get_valuation`(stk_daily_basic)/`get_adj_factor`(stk_adj_factor) + router seams；`clickhouse_query_tool.py`/`explore_tools.py` 描述 56→139 表 / 2401 列；query_guard 白名单经 `ashare__*.sql` 快照覆盖 139 表。
+- **级联文档**：OpencodeAgent/AGENTS.md、mymain-wiki/{AGENTS,INDEX}、schema/clickhouse/README、wiki/clickhouse/README、f5 卡片、data-warehouse SKILL、DEPLOY-GUIDE 计数 57→139 + 口径同步（历史文档 ITERATION_PLAN/timeline 保留 dated 快照不改写）。
+- **验证基线（conda legonanobot，CLICKHOUSE_HOST 离线）**：ClickHouse 套件 **202 passed / 11 skipped**；schema 门禁 **53/1 + exit 0**；语义层门禁 **6 passed / 0 violations + exit 0**（139 表）；comments 覆盖门禁 **exit 0**（83 表）；readme/manifest **122 passed**；新增 `test_clickhouse_unit_calibers.py`（亿元/元/万元/百万元/ratio 断言）+ `test_clickhouse_connector_accessors.py`。`test_clickhouse_apply_comments.py` 两处旧 9 表 pin 适配 83 表契约（Tier-1 子集存在 + computed 表 doc 允许 docs/）。
+- **红线遵守**：零密钥入库；禁 scp（用 rsync/ssh cat）；commit `git commit -s` 零 AI trailer；改动落 `feat/semantic-layer-139`，按 §4.1 流程 PR 回 mymain，不推 origin/main。
 
 ### 2026-12-14 VT-STRAT-0018 研究报告 HTML 交付 + ECharts vendor 回归修复（v3.24.1）
 

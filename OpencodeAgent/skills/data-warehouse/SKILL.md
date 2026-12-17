@@ -11,7 +11,7 @@ user-invocable: true
 
 Use this skill to query the ClickHouse data warehouse for analytics, market data, and financial indicators.
 
-> **表名与口径先查语义层目录**：`../semantic-layer/INDEX.md`（57 张表逐表说明）与 `../semantic-layer/RULES.md`（空结果、ETF↔指数、估值降级、过期标注）。
+> **表名与口径先查语义层目录**：`../semantic-layer/INDEX.md`（139 张表逐表说明，14 域）与 `../semantic-layer/RULES.md`（空结果、ETF↔指数、估值降级、过期标注）。
 > 本 skill 只负责执行 SQL；不知道用哪张表时不要猜。
 
 ## Tools
