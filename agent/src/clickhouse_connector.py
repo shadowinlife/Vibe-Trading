@@ -350,6 +350,134 @@ class ClickHouseConnector:
         )
 
     # ------------------------------------------------------------------
+    # Daily valuation (stk_daily_basic)
+    # ------------------------------------------------------------------
+
+    _VALUATION_DEFAULT_FIELDS = [
+        "trade_date",
+        "close",
+        "turnover_rate",
+        "turnover_rate_f",
+        "volume_ratio",
+        "pe",
+        "pe_ttm",
+        "pb",
+        "ps",
+        "ps_ttm",
+        "dv_ratio",
+        "dv_ttm",
+        "total_share",
+        "float_share",
+        "total_mv",
+        "circ_mv",
+    ]
+
+    def get_valuation(
+        self,
+        ts_code: str,
+        start_date: str,
+        end_date: str,
+        fields: list[str] | None = None,
+    ) -> pd.DataFrame:
+        """Fetch daily valuation metrics for a single stock.
+
+        Queries the ``stk_daily_basic`` table (tushare ``daily_basic``).
+
+        Parameters
+        ----------
+        ts_code : str
+            Tushare-style stock code, e.g. ``"000001.SZ"``.
+        start_date : str
+            Inclusive start date, ``YYYY-MM-DD``.
+        end_date : str
+            Inclusive end date, ``YYYY-MM-DD``.
+        fields : list[str] | None
+            Columns to return.  Defaults to a curated set of 16 fields
+            (trade_date, close, turnover_rate, turnover_rate_f,
+            volume_ratio, pe, pe_ttm, pb, ps, ps_ttm, dv_ratio, dv_ttm,
+            total_share, float_share, total_mv, circ_mv).
+
+        Returns
+        -------
+        pd.DataFrame
+            Valuation metrics sorted by ``trade_date`` ascending.
+
+        Notes
+        -----
+        Units: ``total_mv`` / ``circ_mv`` are 万元 (ten-thousand CNY),
+        ``total_share`` / ``float_share`` are 万股, ``turnover_rate`` /
+        ``dv_*`` are percent, ``pe*`` / ``pb`` / ``ps*`` / ``volume_ratio``
+        are ratios.
+        """
+        columns = fields if fields else self._VALUATION_DEFAULT_FIELDS
+        col_str = ", ".join(columns)
+
+        sql = f"""
+            SELECT {col_str}
+            FROM stk_daily_basic
+            WHERE ts_code = {{ts_code:String}}
+              AND trade_date >= {{start_date:String}}
+              AND trade_date <= {{end_date:String}}
+            ORDER BY trade_date
+        """
+        return self.query(
+            sql,
+            params={
+                "param_ts_code": ts_code,
+                "param_start_date": start_date,
+                "param_end_date": end_date,
+            },
+        )
+
+    # ------------------------------------------------------------------
+    # Adjust factor (stk_adj_factor)
+    # ------------------------------------------------------------------
+
+    def get_adj_factor(
+        self,
+        ts_code: str,
+        start_date: str,
+        end_date: str,
+    ) -> pd.DataFrame:
+        """Fetch daily adjust factors for a single stock.
+
+        Queries the ``stk_adj_factor`` table (tushare ``adj_factor``).
+        The factor is dimensionless; multiply raw prices by it to obtain
+        back-adjusted (hfq) prices.
+
+        Parameters
+        ----------
+        ts_code : str
+            Tushare-style stock code, e.g. ``"000001.SZ"``.
+        start_date : str
+            Inclusive start date, ``YYYY-MM-DD``.
+        end_date : str
+            Inclusive end date, ``YYYY-MM-DD``.
+
+        Returns
+        -------
+        pd.DataFrame
+            Columns ``ts_code``, ``trade_date``, ``adj_factor``, sorted by
+            ``trade_date`` ascending.
+        """
+        sql = """
+            SELECT ts_code, trade_date, adj_factor
+            FROM stk_adj_factor
+            WHERE ts_code = {ts_code:String}
+              AND trade_date >= {start_date:String}
+              AND trade_date <= {end_date:String}
+            ORDER BY trade_date
+        """
+        return self.query(
+            sql,
+            params={
+                "param_ts_code": ts_code,
+                "param_start_date": start_date,
+                "param_end_date": end_date,
+            },
+        )
+
+    # ------------------------------------------------------------------
     # Money flow
     # ------------------------------------------------------------------
 
@@ -546,11 +674,14 @@ class ClickHouseConnector:
               AND cal_date <= {end_date:String}
             ORDER BY cal_date
         """
+        # cal_date is a String column storing tushare-native YYYYMMDD;
+        # compact YYYY-MM-DD inputs so the lexicographic comparison matches
+        # (a dashed bound silently excludes every compact row).
         return self.query(
             sql,
             params={
-                "param_start_date": start_date,
-                "param_end_date": end_date,
+                "param_start_date": start_date.replace("-", ""),
+                "param_end_date": end_date.replace("-", ""),
             },
         )
 
@@ -585,3 +716,28 @@ class ClickHouseConnector:
             WHERE ts_code = {ts_code:String}
         """
         return self.query(sql, params={"param_ts_code": ts_code})
+
+    # ------------------------------------------------------------------
+    # FallbackRouter duck-typed seams
+    # ------------------------------------------------------------------
+    # A fallback router calls ``get_price_data`` / ``get_financial_data`` on
+    # its connector; delegate to the semantic methods above so the connector
+    # satisfies that structural interface without a second query path.
+
+    def get_price_data(
+        self,
+        ts_code: str,
+        start_date: str,
+        end_date: str,
+        fields: list[str] | None = None,
+    ) -> pd.DataFrame:
+        """Router seam: daily bars via :meth:`get_daily_bars`."""
+        return self.get_daily_bars(ts_code, start_date, end_date, fields)
+
+    def get_financial_data(
+        self,
+        ts_code: str,
+        periods: int = 8,
+    ) -> pd.DataFrame:
+        """Router seam: indicators via :meth:`get_financial_indicators`."""
+        return self.get_financial_indicators(ts_code, periods)

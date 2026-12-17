@@ -224,7 +224,7 @@ def fetch_dragon_tiger_ch(trade_date: str, code: str | None) -> dict[str, Any]:
             "code": str(row.get("ts_code", "")).split(".", 1)[0] or None,
             "name": row.get("name"),
             "close": row.get("close"),
-            "change_pct": row.get("pct_change"),
+            "change_pct": row.get("pct_chg"),
             "net_buy": row.get("net_amount"),
             "buy_amount": row.get("l_buy"),
             "sell_amount": row.get("l_sell"),

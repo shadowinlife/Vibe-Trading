@@ -73,9 +73,15 @@ def parse_comment(comment: str) -> ColumnMeta:
 
 
 # Ordered patterns mapping a money-unit string to its CNY-yuan multiplier.
-# Specific units first: "百万元" contains "万元", so million must precede
-# ten-thousand, which must precede the anchored plain-yuan rule.
+# Longest-unit-first by substring containment: "万亿元" contains "亿元"
+# (macro_sf_month.stk_endval), so trillion must precede hundred-million;
+# "hundred-million CNY" contains "million CNY", so 亿元 (100M CNY,
+# stk_moneyflow_ind_ths / stk_moneyflow_cnt_ths) must precede 百万元;
+# "百万元" contains "万元", so million must precede ten-thousand, which
+# must precede the anchored plain-yuan rule.
 _YUAN_MULTIPLIERS: tuple[tuple[re.Pattern[str], float], ...] = (
+    (re.compile(r"万亿元|trillion CNY", re.IGNORECASE), 1_000_000_000_000.0),
+    (re.compile(r"亿元|100M CNY|hundred-million CNY", re.IGNORECASE), 100_000_000.0),
     (re.compile(r"百万元|million CNY", re.IGNORECASE), 1_000_000.0),
     (re.compile(r"万元|10k CNY|ten-thousand CNY", re.IGNORECASE), 10_000.0),
     (re.compile(r"千元|thousand CNY", re.IGNORECASE), 1_000.0),
@@ -86,8 +92,9 @@ _YUAN_MULTIPLIERS: tuple[tuple[re.Pattern[str], float], ...] = (
 def money_unit_to_yuan_factor(unit: str | None) -> float | None:
     """Return the multiplier converting a ``unit=`` value to CNY yuan.
 
-    ``10000.0`` for 万元-class units, ``1000.0`` for 千元-class, ``1.0`` for
-    plain yuan; ``None`` when the unit is absent or not monetary.
+    ``1e12`` for 万亿元-class units, ``1e8`` for 亿元-class, ``1e6`` for
+    百万元-class, ``10000.0`` for 万元-class, ``1000.0`` for 千元-class,
+    ``1.0`` for plain yuan; ``None`` when the unit is absent or not monetary.
     """
     if not unit:
         return None
@@ -169,10 +176,24 @@ class UnitRegistry:
 
 
 def _default_yaml_path() -> Path:
-    """Locate ``schema/clickhouse/comments.yaml`` relative to this file."""
-    return (
-        Path(__file__).resolve().parents[2] / "schema" / "clickhouse" / "comments.yaml"
-    )
+    """Locate ``schema/clickhouse/comments.yaml`` across repo/host layouts.
+
+    VT repo: ``agent/src/`` two levels below ``<root>/schema/``. Production
+    copy: ``semantic-layer/`` beside ``<root>/schema/`` or host
+    ``/opt/qdata/semantic-layer/`` beside ``/opt/qdata/sync/schema/``. Return
+    the first existing candidate so the unit registry loads instead of
+    silently degrading to the embedded fallback.
+    """
+    here = Path(__file__).resolve()
+    candidates = [
+        here.parents[1] / "schema" / "clickhouse" / "comments.yaml",
+        here.parents[1] / "sync" / "schema" / "clickhouse" / "comments.yaml",
+        here.parents[2] / "schema" / "clickhouse" / "comments.yaml",
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return candidates[0]
 
 
 def _embedded_registry() -> UnitRegistry:

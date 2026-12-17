@@ -20,7 +20,7 @@ def _appearances() -> pd.DataFrame:
                 "ts_code": "600519.SH",
                 "name": "贵州茅台",
                 "close": 1700.0,
-                "pct_change": 5.2,
+                "pct_chg": 5.2,
                 "net_amount": 1.0,
                 "l_buy": 2.0,
                 "l_sell": 1.0,
@@ -88,6 +88,7 @@ def test_dragon_ch_appearances_and_tushare_seats_are_mixed() -> None:
     assert data["source"] == "mixed"
     assert data["appearance_source"] == "clickhouse"
     assert data["seat_source"] == "tushare"
+    assert data["appearances"][0]["change_pct"] == 5.2
 
     with patch(
         "src.tools.clickhouse_fallbacks.fetch_dragon_tiger_ch", return_value=data
