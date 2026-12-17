@@ -1,10 +1,10 @@
 # idx_sw_member_all
 
-申万行业成分股全量快照，行业→个股展开的正确入口
+申万行业成分股全量快照（l1/l2/l3_code + in_date/out_date/is_new），行业→个股展开入口
 
 | 项 | 值 |
 |---|---|
-| 领域 | `basic` |
+| 领域 | `sector` |
 | 资产类别 | `board` |
 | 粒度 | 行业-成分股快照 |
 | 主键 | `l3_code`, `ts_code` |
@@ -14,12 +14,12 @@
 | 权威行情表 | 否 |
 | 可估值 | 否 |
 | 状态 | 快照 |
-| 行数 | 5,922 |
+| 行数 | 5,917 |
 | 列数 | 11 |
 
 ## 相关表
 
-[`idx_sw_classify`](idx_sw_classify.md)
+[`idx_sw_classify`](idx_sw_classify.md), [`idx_sw_daily`](idx_sw_daily.md)
 
 ## 列清单（11 列，有注释 0 列）
 

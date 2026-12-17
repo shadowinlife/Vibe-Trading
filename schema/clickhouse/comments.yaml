@@ -408,7 +408,7 @@ tables:
       ts_code: source=tushare top_list; desc=股票代码(ts_code格式, 如000001.SZ)
       name: source=tushare top_list; desc=股票名称
       close: unit=yuan (CNY); adjust=raw; source=tushare top_list; desc=收盘价
-      pct_change: unit=percent (%); source=tushare top_list; desc=涨跌幅
+      pct_chg: unit=percent (%); source=tushare top_list; desc=涨跌幅
       turnover_rate: unit=percent (%); source=tushare top_list; desc=换手率
       amount: unit=yuan (CNY); caliber=文档样例验证为元; source=tushare top_list; desc=总成交额; ambiguous_with=l_amount
       l_sell: unit=yuan (CNY); source=tushare top_list; desc=龙虎榜卖出额
@@ -481,3 +481,1235 @@ tables:
       cal_date: source=tushare trade_cal; desc=日历日期(YYYYMMDD格式)
       is_open: source=tushare trade_cal; desc=是否交易(0=休市, 1=交易)
       pretrade_date: source=tushare trade_cal; desc=上一个交易日(YYYYMMDD格式)
+  industry_prosperity_median:
+    api: computed (sync/clickhouse/computed.py)
+    doc: docs/CONTRACT.md
+    columns:
+      trade_date: source=computed; desc=计算基准交易日
+      l1_code: source=idx_sw_member_all.l1_code; desc=申万一级行业代码(如801010.SI)
+      l1_name: source=idx_sw_member_all.l1_name; desc=申万一级行业名称
+      revenue_yoy_median: unit=percent (%); caliber=当日PIT成分股(in_date<=d且(out_date=0或out_date>d),每股取最新in_date)各自最新已披露报告期(ann_date<=d的最大end_date,回看550天)or_yoy的精确中位数(偶数样本取中间两值均值); 缺失同比以0入库无法区分; fin_indicator最新修订覆盖使历史回灌为近似值; source=computed(fin_indicator.or_yoy+idx_sw_member_all); desc=行业营收同比中位数
+      profit_yoy_median: unit=percent (%); caliber=同revenue_yoy_median口径,取netprofit_yoy(归母净利润同比); source=computed(fin_indicator.netprofit_yoy+idx_sw_member_all); desc=行业归母利润同比中位数
+      sample_count: unit=stocks; caliber=参与中位数的成分股数(有最新披露报告者); source=computed; desc=样本股数
+  industry_congestion:
+    api: computed (sync/clickhouse/computed.py)
+    doc: docs/CONTRACT.md
+    columns:
+      trade_date: source=computed; desc=计算基准交易日
+      l1_code: source=idx_sw_classify.index_code(level=L1,SW2021优先); desc=申万一级行业指数代码(如801010.SI)
+      l1_name: source=idx_sw_classify.industry_name; desc=申万一级行业名称(当前分类口径)
+      amount_share: unit=ratio (0~1); caliber=行业当日amount/当日全部L1行业amount合计(idx_sw_daily,单位约掉); source=computed(idx_sw_daily.amount+idx_sw_classify); desc=行业成交金额占比
+      amount_share_pctile_250: unit=ratio (0~1); caliber=当日share在trailing窗口(400日历日内最近249个存量观测+当日,完整序列即250交易日)中的分位=(窗口内<=当日share的个数)/窗口大小; 序列首日=1.0; source=computed(industry_congestion存量序列); desc=成交占比250日滚动分位(拥挤度)
+  cb_basic:
+    api: cb_basic
+    doc: https://tushare.pro/document/2?doc_id=185
+    columns:
+      ts_code: source=tushare cb_basic; desc=转债代码
+      bond_full_name: source=tushare cb_basic; desc=转债名称
+      bond_short_name: source=tushare cb_basic; desc=转债简称
+      cb_type: "source=tushare cb_basic; desc=转债类型: CB-可转债,EB-可交换债"
+      cb_code: source=tushare cb_basic; desc=转股申报代码
+      stk_code: source=tushare cb_basic; desc=正股代码
+      stk_short_name: source=tushare cb_basic; desc=正股简称
+      maturity: source=tushare cb_basic; desc=发行期限（年）
+      par: source=tushare cb_basic; desc=面值; needs_review=1
+      issue_price: source=tushare cb_basic; desc=发行价格; needs_review=1
+      issue_size: unit=yuan (CNY); source=tushare cb_basic; desc=发行总额（元）
+      remain_size: unit=yuan (CNY); source=tushare cb_basic; desc=债券余额（元）
+      value_date: source=tushare cb_basic; desc=起息日期
+      maturity_date: source=tushare cb_basic; desc=到期日期
+      rate_type: source=tushare cb_basic; desc=利率类型
+      coupon_rate: unit=percent (%); source=tushare cb_basic; desc=票面利率（%）
+      add_rate: unit=percent (%); source=tushare cb_basic; desc=补偿利率（%）
+      pay_per_year: unit=times; source=tushare cb_basic; desc=年付息次数
+      list_date: source=tushare cb_basic; desc=上市日期
+      delist_date: source=tushare cb_basic; desc=摘牌日
+      exchange: source=tushare cb_basic; desc=上市交易所
+      conv_start_date: source=tushare cb_basic; desc=转股起始日
+      conv_end_date: source=tushare cb_basic; desc=转股截止日
+      conv_stop_date: source=tushare cb_basic; desc=停止转股日(提前到期)
+      first_conv_price: source=tushare cb_basic; desc=初始转股价; needs_review=1
+      conv_price: source=tushare cb_basic; desc=最新转股价; needs_review=1
+      rate_clause: source=tushare cb_basic; desc=利率说明
+  cb_call:
+    api: cb_call
+    doc: https://tushare.pro/document/2?doc_id=269
+    columns:
+      ts_code: source=tushare cb_call; desc=转债代码
+      call_type: source=tushare cb_call; desc=赎回类型：到赎、强赎
+      is_call: source=tushare cb_call; desc=是否赎回：已满足强赎条件、公告提示强赎、公告实施强赎、公告到期赎回、公告不强赎
+      ann_date: source=tushare cb_call; desc=公告/提示日期
+      call_date: source=tushare cb_call; desc=赎回日期
+      call_price: unit=yuan (CNY); caliber=含税，元/张; source=tushare cb_call; desc=赎回价格(含税，元/张)
+      call_price_tax: unit=yuan (CNY); caliber=扣税，元/张; source=tushare cb_call; desc=赎回价格(扣税，元/张)
+      call_vol: unit=张; source=tushare cb_call; desc=赎回债券数量(张)
+      call_amount: unit=万元 (ten-thousand CNY); source=tushare cb_call; desc=赎回金额(万元)
+      payment_date: source=tushare cb_call; desc=行权后款项到账日
+      call_reg_date: source=tushare cb_call; desc=赎回登记日
+  cb_daily:
+    api: cb_daily
+    doc: https://tushare.pro/document/2?doc_id=187
+    columns:
+      ts_code: source=tushare cb_daily; desc=转债代码
+      trade_date: source=tushare cb_daily; desc=交易日期
+      pre_close: unit=yuan (CNY); source=tushare cb_daily; desc=昨收盘价(元)
+      open: unit=yuan (CNY); source=tushare cb_daily; desc=开盘价(元)
+      high: unit=yuan (CNY); source=tushare cb_daily; desc=最高价(元)
+      low: unit=yuan (CNY); source=tushare cb_daily; desc=最低价(元)
+      close: unit=yuan (CNY); source=tushare cb_daily; desc=收盘价(元)
+      change: unit=yuan (CNY); source=tushare cb_daily; desc=涨跌(元)
+      pct_chg: unit=percent (%); source=tushare cb_daily; desc=涨跌幅(%)
+      vol: unit=lots; source=tushare cb_daily; desc=成交量(手)
+      amount: unit=万元 (ten-thousand CNY); source=tushare cb_daily; desc=成交金额(万元)
+  cb_issue:
+    api: cb_issue
+    doc: https://tushare.pro/document/2?doc_id=186
+    columns:
+      ts_code: source=tushare cb_issue; desc=转债代码
+      ann_date: source=tushare cb_issue; desc=发行公告日
+      res_ann_date: source=tushare cb_issue; desc=发行结果公告日
+      plan_issue_size: unit=yuan (CNY); source=tushare cb_issue; desc=计划发行总额（元）
+      issue_size: unit=yuan (CNY); source=tushare cb_issue; desc=发行总额（元）
+      issue_price: source=tushare cb_issue; desc=发行价格; needs_review=1
+      issue_type: source=tushare cb_issue; desc=发行方式
+      onl_code: source=tushare cb_issue; desc=网上申购代码
+      onl_name: source=tushare cb_issue; desc=网上申购简称
+      onl_date: source=tushare cb_issue; desc=网上发行日期
+      onl_size: unit=张; source=tushare cb_issue; desc=网上发行总额（张）
+      onl_pch_vol: unit=张; source=tushare cb_issue; desc=网上发行有效申购数量（张）
+      onl_pch_num: source=tushare cb_issue; desc=网上发行有效申购户数
+      onl_pch_excess: unit=times; source=tushare cb_issue; desc=网上发行超额认购倍数
+      shd_ration_code: source=tushare cb_issue; desc=老股东配售代码
+      shd_ration_name: source=tushare cb_issue; desc=老股东配售简称
+      shd_ration_date: source=tushare cb_issue; desc=老股东配售日
+      shd_ration_record_date: source=tushare cb_issue; desc=老股东配售股权登记日
+      shd_ration_pay_date: source=tushare cb_issue; desc=老股东配售缴款日
+      shd_ration_price: source=tushare cb_issue; desc=老股东配售价格; needs_review=1
+      shd_ration_ratio: source=tushare cb_issue; desc=老股东配售比例; needs_review=1
+      shd_ration_size: unit=张; source=tushare cb_issue; desc=老股东配售数量（张）
+      offl_size: unit=张; source=tushare cb_issue; desc=网下发行总额（张）
+  cb_rating:
+    api: cb_rating
+    doc: https://tushare.pro/document/2?doc_id=458
+    columns:
+      ts_code: source=tushare cb_rating; desc=转债代码
+      ann_date: source=tushare cb_rating; desc=评级发布日期
+      rating_date: source=tushare cb_rating; desc=评级日期
+      rating_com_name: source=tushare cb_rating; desc=评级机构
+      rating_way: source=tushare cb_rating; desc=评级方式
+      rating_type: source=tushare cb_rating; desc=评级类别
+      rating: source=tushare cb_rating; desc=信用等级
+      rating_outlook: source=tushare cb_rating; desc=评级展望
+  cb_share:
+    api: cb_share
+    doc: https://tushare.pro/document/2?doc_id=247
+    columns:
+      ts_code: source=tushare cb_share; desc=债券代码
+      bond_short_name: source=tushare cb_share; desc=债券简称
+      publish_date: source=tushare cb_share; desc=公告日期
+      end_date: source=tushare cb_share; desc=统计截止日期
+      issue_size: source=tushare cb_share; desc=可转债发行总额; needs_review=1
+      convert_price_initial: source=tushare cb_share; desc=初始转换价格; needs_review=1
+      convert_price: source=tushare cb_share; desc=本次转换价格; needs_review=1
+      convert_val: source=tushare cb_share; desc=本次转股金额; needs_review=1
+      convert_vol: source=tushare cb_share; desc=本次转股数量; needs_review=1
+      convert_ratio: source=tushare cb_share; desc=本次转股比例; needs_review=1
+      acc_convert_val: source=tushare cb_share; desc=累计转股金额; needs_review=1
+      acc_convert_vol: source=tushare cb_share; desc=累计转股数量; needs_review=1
+      acc_convert_ratio: source=tushare cb_share; desc=累计转股比例; needs_review=1
+      remain_size: source=tushare cb_share; desc=可转债剩余金额; needs_review=1
+      total_shares: source=tushare cb_share; desc=转股后总股本; needs_review=1
+  cb_top10_holders:
+    api: top10_cb_holders
+    doc: https://tushare.pro/document/2?doc_id=459
+    columns:
+      ts_code: source=tushare top10_cb_holders; desc=转债代码
+      end_date: source=tushare top10_cb_holders; desc=报告期
+      holder_rank: source=tushare top10_cb_holders; desc=持有排名
+      holder_name: source=tushare top10_cb_holders; desc=持有人名称
+      hold_amount: unit=万张; source=tushare top10_cb_holders; desc=持有数量(万张)
+      hold_ratio: unit=percent (%); source=tushare top10_cb_holders; desc=持有比例(%)
+  etf_basic:
+    api: etf_basic
+    doc: https://tushare.pro/document/2?doc_id=385
+    columns:
+      ts_code: source=tushare etf_basic; desc=基金交易代码
+      csname: source=tushare etf_basic; desc=ETF中文简称
+      extname: source=tushare etf_basic; desc=ETF扩位简称(对应交易所简称)
+      cname: source=tushare etf_basic; desc=基金中文全称
+      index_code: source=tushare etf_basic; desc=ETF基准指数代码
+      index_name: source=tushare etf_basic; desc=ETF基准指数中文全称
+      setup_date: source=tushare etf_basic; desc=设立日期（格式：YYYYMMDD）
+      list_date: source=tushare etf_basic; desc=上市日期（格式：YYYYMMDD）
+      list_status: source=tushare etf_basic; desc=存续状态（L上市 D退市 P待上市）
+      exchange: source=tushare etf_basic; desc=交易所（上交所SH 深交所SZ）
+      mgr_name: source=tushare etf_basic; desc=基金管理人简称
+      custod_name: source=tushare etf_basic; desc=基金托管人名称
+      mgt_fee: source=tushare etf_basic; desc=基金管理人收取的费用; needs_review=1
+      etf_type: source=tushare etf_basic; desc=基金投资通道类型（境内、QDII）
+  etf_index:
+    api: etf_index
+    doc: https://tushare.pro/document/2?doc_id=386
+    columns:
+      ts_code: source=tushare etf_index; desc=指数代码
+      indx_name: source=tushare etf_index; desc=指数全称
+      indx_csname: source=tushare etf_index; desc=指数简称
+      pub_party_name: source=tushare etf_index; desc=指数发布机构
+      pub_date: source=tushare etf_index; desc=指数发布日期
+      base_date: source=tushare etf_index; desc=指数基日
+      bp: source=tushare etf_index; desc=指数基点(点)
+      adj_circle: source=tushare etf_index; desc=指数成份证券调整周期
+  etf_share_size:
+    api: etf_share_size
+    doc: https://tushare.pro/document/2?doc_id=408
+    columns:
+      trade_date: source=tushare etf_share_size; desc=交易日期
+      ts_code: source=tushare etf_share_size; desc=ETF代码
+      etf_name: source=tushare etf_share_size; desc=基金名称
+      total_share: unit=万份; source=tushare etf_share_size; desc=总份额（万份）
+      total_size: unit=万元 (ten-thousand CNY); source=tushare etf_share_size; desc=总规模（万元）
+      exchange: source=tushare etf_share_size; desc=交易所（SSE上交所 SZSE深交所 BSE北交所）
+  fin_report_rc:
+    api: report_rc
+    doc: https://tushare.pro/document/2?doc_id=292
+    columns:
+      ts_code: source=tushare report_rc; desc=股票代码
+      name: source=tushare report_rc; desc=股票名称
+      report_date: source=tushare report_rc; desc=研报日期
+      report_title: source=tushare report_rc; desc=报告标题
+      report_type: source=tushare report_rc; desc=报告类型
+      classify: source=tushare report_rc; desc=报告分类
+      org_name: source=tushare report_rc; desc=机构名称
+      author_name: source=tushare report_rc; desc=作者
+      quarter: source=tushare report_rc; desc=预测报告期
+      op_rt: unit=万元 (ten-thousand CNY); source=tushare report_rc; desc=预测营业收入（万元）
+      op_pr: unit=万元 (ten-thousand CNY); source=tushare report_rc; desc=预测营业利润（万元）
+      tp: unit=万元 (ten-thousand CNY); source=tushare report_rc; desc=预测利润总额（万元）
+      np: unit=万元 (ten-thousand CNY); source=tushare report_rc; desc=预测净利润（万元）
+      eps: unit=yuan/share (元/股); source=tushare report_rc; desc=预测每股收益（元）
+      pe: unit=ratio; source=tushare report_rc; desc=预测市盈率
+      rd: unit=percent (%); source=tushare report_rc; desc=预测股息率
+      roe: unit=percent (%); source=tushare report_rc; desc=预测净资产收益率
+      ev_ebitda: unit=times; source=tushare report_rc; desc=预测EV/EBITDA
+      rating: source=tushare report_rc; desc=卖方评级
+      max_price: source=tushare report_rc; desc=预测最高目标价; needs_review=1
+      min_price: source=tushare report_rc; desc=预测最低目标价; needs_review=1
+  fund_adj:
+    api: fund_adj
+    doc: https://tushare.pro/document/2?doc_id=199
+    columns:
+      ts_code: source=tushare fund_adj; desc=ts基金代码
+      trade_date: source=tushare fund_adj; desc=交易日期
+      adj_factor: unit=dimensionless; source=tushare fund_adj; desc=复权因子
+  fund_benchmark:
+    api: mkt_idx_bmk
+    doc: https://tushare.pro/document/2?doc_id=462
+    columns:
+      ts_code: source=tushare mkt_idx_bmk; desc=TS代码
+      symbol: source=tushare mkt_idx_bmk; desc=代码
+      name: source=tushare mkt_idx_bmk; desc=指数简称
+      fullname: source=tushare mkt_idx_bmk; desc=指数名称
+      bmk_level: source=tushare mkt_idx_bmk; desc=基准库分层 一类库、二类库
+      bmk_type: source=tushare mkt_idx_bmk; desc=基准类型 策略、宽基、行业主题
+      bmk_src: source=tushare mkt_idx_bmk; desc=指数编制机构
+      idx_type: source=tushare mkt_idx_bmk; desc=指数类型 策略类指数,规模类指数,主题类指数,综合类指数,行业类指数,风格类指数
+  fund_company:
+    api: fund_company
+    doc: https://tushare.pro/document/2?doc_id=118
+    columns:
+      name: source=tushare fund_company; desc=基金公司名称
+      shortname: source=tushare fund_company; desc=简称
+      province: source=tushare fund_company; desc=省份
+      city: source=tushare fund_company; desc=城市
+      address: source=tushare fund_company; desc=注册地址
+      phone: source=tushare fund_company; desc=电话
+      office: source=tushare fund_company; desc=办公地址
+      website: source=tushare fund_company; desc=公司网址
+      chairman: source=tushare fund_company; desc=法人代表
+      manager: source=tushare fund_company; desc=总经理
+      reg_capital: source=tushare fund_company; desc=注册资本; needs_review=1
+      setup_date: source=tushare fund_company; desc=成立日期
+      end_date: source=tushare fund_company; desc=公司终止日期
+      employees: source=tushare fund_company; desc=员工总数
+      main_business: source=tushare fund_company; desc=主要产品及业务
+      org_code: source=tushare fund_company; desc=组织机构代码
+      credit_code: source=tushare fund_company; desc=统一社会信用代码
+  fund_div:
+    api: fund_div
+    doc: https://tushare.pro/document/2?doc_id=120
+    columns:
+      ts_code: source=tushare fund_div; desc=TS代码
+      ann_date: source=tushare fund_div; desc=公告日期
+      imp_anndate: source=tushare fund_div; desc=分红实施公告日
+      base_date: source=tushare fund_div; desc=分配收益基准日
+      div_proc: source=tushare fund_div; desc=方案进度
+      record_date: source=tushare fund_div; desc=权益登记日
+      ex_date: source=tushare fund_div; desc=除息日
+      pay_date: source=tushare fund_div; desc=派息日
+      earpay_date: source=tushare fund_div; desc=收益支付日
+      net_ex_date: source=tushare fund_div; desc=净值除权日
+      div_cash: unit=yuan (CNY); source=tushare fund_div; desc=每份基金份额派息(元)
+      base_unit: unit=万份; source=tushare fund_div; desc=基准基金份额(万份)
+      ear_distr: unit=yuan (CNY); source=tushare fund_div; desc=可分配收益(元)
+      ear_amount: unit=yuan (CNY); source=tushare fund_div; desc=收益分配金额(元)
+      account_date: source=tushare fund_div; desc=红利再投资到账日
+      base_year: source=tushare fund_div; desc=份额基准年度
+  fund_manager:
+    api: fund_manager
+    doc: https://tushare.pro/document/2?doc_id=208
+    columns:
+      ts_code: source=tushare fund_manager; desc=基金代码
+      ann_date: source=tushare fund_manager; desc=公告日期
+      name: source=tushare fund_manager; desc=基金经理姓名
+      gender: source=tushare fund_manager; desc=性别 F:女 M:男
+      birth_year: source=tushare fund_manager; desc=出生年份
+      edu: source=tushare fund_manager; desc=学历
+      nationality: source=tushare fund_manager; desc=国籍
+      begin_date: source=tushare fund_manager; desc=任职日期
+      end_date: source=tushare fund_manager; desc=离任日期
+      resume: source=tushare fund_manager; desc=简历
+  fund_nav:
+    api: fund_nav
+    doc: https://tushare.pro/document/2?doc_id=119
+    columns:
+      ts_code: source=tushare fund_nav; desc=TS代码
+      ann_date: source=tushare fund_nav; desc=公告日期
+      nav_date: source=tushare fund_nav; desc=净值日期
+      unit_nav: unit=yuan (CNY); source=tushare fund_nav; desc=单位净值
+      accum_nav: unit=yuan (CNY); source=tushare fund_nav; desc=累计净值
+      accum_div: source=tushare fund_nav; desc=累计分红; needs_review=1
+      net_asset: unit=yuan (CNY); source=tushare fund_nav; desc=资产净值
+      adj_nav: unit=yuan (CNY); source=tushare fund_nav; desc=复权单位净值
+      update_flag: source=tushare fund_nav; desc=update_flag(文档描述缺失); needs_review=1
+  fund_portfolio:
+    api: fund_portfolio
+    doc: https://tushare.pro/document/2?doc_id=121
+    columns:
+      ts_code: source=tushare fund_portfolio; desc=TS基金代码
+      ann_date: source=tushare fund_portfolio; desc=公告日期
+      end_date: source=tushare fund_portfolio; desc=截止日期
+      symbol: source=tushare fund_portfolio; desc=股票代码
+      mkv: unit=yuan (CNY); source=tushare fund_portfolio; desc=持有股票市值(元)
+      amount: unit=shares; source=tushare fund_portfolio; desc=持有股票数量（股）
+      stk_mkv_ratio: source=tushare fund_portfolio; desc=占股票市值比; needs_review=1
+      stk_float_ratio: source=tushare fund_portfolio; desc=占流通股本比例; needs_review=1
+  fund_share:
+    api: fund_share
+    doc: https://tushare.pro/document/2?doc_id=207
+    columns:
+      ts_code: source=tushare fund_share; desc=基金代码，支持多只基金同时提取，用逗号分隔
+      trade_date: source=tushare fund_share; desc=交易（变动）日期，格式YYYYMMDD
+      fd_share: unit=万份; source=tushare fund_share; desc=基金份额（万）
+      fund_type: source=tushare fund_share; desc=fund_type(文档描述缺失); needs_review=1
+      market: source=tushare fund_share; desc=market(文档描述缺失); needs_review=1
+  idx_anns:
+    api: idx_anns
+    doc: https://tushare.pro/document/2?doc_id=460
+    columns:
+      ann_date: source=tushare idx_anns; desc=公告日期
+      title: source=tushare idx_anns; desc=标题
+      url: source=tushare idx_anns; desc=链接
+      source: source=tushare idx_anns; desc=来源
+      type: source=tushare idx_anns; desc=类型(指数发布、指数修订、指数更名、其他）
+  idx_ci_daily:
+    api: ci_daily
+    doc: https://tushare.pro/document/2?doc_id=308
+    columns:
+      ts_code: source=tushare ci_daily; desc=指数代码
+      trade_date: source=tushare ci_daily; desc=交易日期
+      open: unit=dimensionless; source=tushare ci_daily; desc=开盘点位
+      low: unit=dimensionless; source=tushare ci_daily; desc=最低点位
+      high: unit=dimensionless; source=tushare ci_daily; desc=最高点位
+      close: unit=dimensionless; source=tushare ci_daily; desc=收盘点位
+      pre_close: unit=dimensionless; source=tushare ci_daily; desc=昨日收盘点位
+      change: unit=dimensionless; source=tushare ci_daily; desc=涨跌点位
+      pct_chg: unit=percent (%); source=tushare ci_daily; desc=涨跌幅
+      vol: unit=万股; source=tushare ci_daily; desc=成交量（万股）
+      amount: unit=万元 (ten-thousand CNY); source=tushare ci_daily; desc=成交额（万元）
+  idx_daily_info:
+    api: daily_info
+    doc: https://tushare.pro/document/2?doc_id=215
+    columns:
+      trade_date: source=tushare daily_info; desc=交易日期
+      ts_code: source=tushare daily_info; desc=市场代码
+      ts_name: source=tushare daily_info; desc=市场名称
+      com_count: unit=stocks; source=tushare daily_info; desc=挂牌数
+      total_share: unit=亿股; source=tushare daily_info; desc=总股本（亿股）
+      float_share: unit=亿股; source=tushare daily_info; desc=流通股本（亿股）
+      total_mv: unit=亿元; source=tushare daily_info; desc=总市值（亿元）
+      float_mv: unit=亿元; source=tushare daily_info; desc=流通市值（亿元）
+      amount: unit=亿元; source=tushare daily_info; desc=交易金额（亿元）
+      vol: unit=亿股; source=tushare daily_info; desc=成交量（亿股）
+      trans_count: unit=万笔; source=tushare daily_info; desc=成交笔数（万笔）
+      pe: unit=ratio; source=tushare daily_info; desc=平均市盈率
+      tr: unit=percent (%); source=tushare daily_info; desc=换手率（％），注：深交所暂无此列
+      exchange: source=tushare daily_info; desc=交易所（SH上交所 SZ深交所）
+  idx_dc_concept:
+    api: dc_concept
+    doc: https://tushare.pro/document/2?doc_id=362
+    columns:
+      theme_code: source=tushare dc_concept; desc=theme_code(文档描述缺失); needs_review=1
+      trade_date: source=tushare dc_concept; desc=交易日期
+      name: source=tushare dc_concept; desc=概念名称
+      pct_chg: unit=percent (%); source=tushare dc_concept; desc=涨跌幅
+      hot: source=tushare dc_concept; desc=hot(文档描述缺失); needs_review=1
+      sort: source=tushare dc_concept; desc=sort(文档描述缺失); needs_review=1
+      strength: source=tushare dc_concept; desc=strength(文档描述缺失); needs_review=1
+      z_t_num: source=tushare dc_concept; desc=z_t_num(文档描述缺失); needs_review=1
+      main_change: source=tushare dc_concept; desc=main_change(文档描述缺失); needs_review=1
+      lead_stock: source=tushare dc_concept; desc=lead_stock(文档描述缺失); needs_review=1
+      lead_stock_code: source=tushare dc_concept; desc=lead_stock_code(文档描述缺失); needs_review=1
+      lead_stock_pct_change: source=tushare dc_concept; desc=lead_stock_pct_change(文档描述缺失); needs_review=1
+  idx_global:
+    api: index_global
+    doc: https://tushare.pro/document/2?doc_id=211
+    columns:
+      ts_code: source=tushare index_global; desc=TS指数代码
+      trade_date: source=tushare index_global; desc=交易日
+      open: unit=dimensionless; source=tushare index_global; desc=开盘点位
+      close: unit=dimensionless; source=tushare index_global; desc=收盘点位
+      high: unit=dimensionless; source=tushare index_global; desc=最高点位
+      low: unit=dimensionless; source=tushare index_global; desc=最低点位
+      pre_close: unit=dimensionless; source=tushare index_global; desc=昨日收盘点
+      change: unit=dimensionless; source=tushare index_global; desc=涨跌点位
+      pct_chg: unit=percent (%); source=tushare index_global; desc=涨跌幅
+      swing: unit=percent (%); source=tushare index_global; desc=振幅
+      vol: source=tushare index_global; desc=成交量 （大部分无此项数据）; needs_review=1
+  idx_sz_daily_info:
+    api: sz_daily_info
+    doc: https://tushare.pro/document/2?doc_id=268
+    columns:
+      trade_date: source=tushare sz_daily_info; desc=trade_date(文档描述缺失); needs_review=1
+      ts_code: source=tushare sz_daily_info; desc=市场类型
+      count: unit=stocks; source=tushare sz_daily_info; desc=股票个数
+      amount: source=tushare sz_daily_info; desc=成交金额; needs_review=1
+      vol: source=tushare sz_daily_info; desc=成交量; needs_review=1
+      total_share: source=tushare sz_daily_info; desc=总股本; needs_review=1
+      total_mv: source=tushare sz_daily_info; desc=总市值; needs_review=1
+      float_share: source=tushare sz_daily_info; desc=流通股票; needs_review=1
+      float_mv: source=tushare sz_daily_info; desc=流通市值; needs_review=1
+  idx_tdx_classify:
+    api: tdx_index
+    doc: https://tushare.pro/document/2?doc_id=376
+    columns:
+      ts_code: source=tushare tdx_index; desc=板块代码
+      trade_date: source=tushare tdx_index; desc=交易日期
+      name: source=tushare tdx_index; desc=板块名称
+      idx_type: source=tushare tdx_index; desc=板块类型
+      idx_count: unit=stocks; source=tushare tdx_index; desc=成分个数
+      total_share: unit=亿股; source=tushare tdx_index; desc=总股本(亿)
+      float_share: unit=亿股; source=tushare tdx_index; desc=流通股(亿)
+      total_mv: unit=亿元; source=tushare tdx_index; desc=总市值(亿)
+      float_mv: unit=亿元; source=tushare tdx_index; desc=流通市值(亿)
+  idx_tdx_daily:
+    api: tdx_daily
+    doc: https://tushare.pro/document/2?doc_id=378
+    columns:
+      ts_code: source=tushare tdx_daily; desc=板块代码
+      trade_date: source=tushare tdx_daily; desc=交易日期
+      close: unit=dimensionless; source=tushare tdx_daily; desc=收盘点位
+      open: unit=dimensionless; source=tushare tdx_daily; desc=开盘点位
+      high: unit=dimensionless; source=tushare tdx_daily; desc=最高点位
+      low: unit=dimensionless; source=tushare tdx_daily; desc=最低点位
+      pre_close: unit=dimensionless; source=tushare tdx_daily; desc=昨日收盘点
+      change: unit=dimensionless; source=tushare tdx_daily; desc=涨跌点位
+      pct_chg: unit=percent (%); source=tushare tdx_daily; desc=涨跌幅%
+      vol: unit=lots; source=tushare tdx_daily; desc=成交量（手）
+      amount: unit=万元 (ten-thousand CNY); caliber=对于期货指数该字段存储持仓量; source=tushare tdx_daily; desc=成交额（万元）, 对于期货指数，该字段存储持仓量
+      rise: unit=percent (%); source=tushare tdx_daily; desc=收盘涨速%
+      vol_ratio: unit=ratio; source=tushare tdx_daily; desc=量比
+      turnover_rate: unit=percent (%); source=tushare tdx_daily; desc=换手%
+      swing: unit=percent (%); source=tushare tdx_daily; desc=振幅%
+      up_num: unit=stocks; source=tushare tdx_daily; desc=上涨家数
+      down_num: unit=stocks; source=tushare tdx_daily; desc=下跌家数
+      limit_up_num: unit=stocks; source=tushare tdx_daily; desc=涨停家数
+      limit_down_num: unit=stocks; source=tushare tdx_daily; desc=跌停家数
+      lu_days: unit=days; source=tushare tdx_daily; desc=连涨天数
+      3day: unit=percent (%); source=tushare tdx_daily; desc=3日涨幅%
+      5day: unit=percent (%); source=tushare tdx_daily; desc=5日涨幅%
+      10day: unit=percent (%); source=tushare tdx_daily; desc=10日涨幅%
+      20day: unit=percent (%); source=tushare tdx_daily; desc=20日涨幅%
+      60day: unit=percent (%); source=tushare tdx_daily; desc=60日涨幅%
+      mtd: unit=percent (%); source=tushare tdx_daily; desc=月初至今%
+      ytd: unit=percent (%); source=tushare tdx_daily; desc=年初至今%
+      1year: unit=percent (%); source=tushare tdx_daily; desc=一年涨幅%
+      pe: unit=ratio; source=tushare tdx_daily; desc=市盈率
+      pb: unit=ratio; source=tushare tdx_daily; desc=市净率
+      float_mv: unit=亿元; source=tushare tdx_daily; desc=流通市值(亿)
+      ab_total_mv: unit=亿元; source=tushare tdx_daily; desc=AB股总市值（亿）
+      float_share: unit=亿股; source=tushare tdx_daily; desc=流通股(亿)
+      total_share: unit=亿股; source=tushare tdx_daily; desc=总股本(亿)
+      bm_buy_net: unit=yuan (CNY); source=tushare tdx_daily; desc=主买净额(元)
+      bm_buy_ratio: unit=percent (%); source=tushare tdx_daily; desc=主买占比%
+      bm_net: source=tushare tdx_daily; desc=主力净额; needs_review=1
+      bm_ratio: unit=percent (%); source=tushare tdx_daily; desc=主力占比%
+  idx_tdx_member:
+    api: tdx_member
+    doc: https://tushare.pro/document/2?doc_id=377
+    columns:
+      ts_code: source=tushare tdx_member; desc=板块代码
+      trade_date: source=tushare tdx_member; desc=交易日期
+      con_code: source=tushare tdx_member; desc=成分股票代码
+      con_name: source=tushare tdx_member; desc=成分股票名称
+  idx_ths_classify:
+    api: ths_index
+    doc: https://tushare.pro/document/2?doc_id=259
+    columns:
+      ts_code: source=tushare ths_index; desc=代码
+      name: source=tushare ths_index; desc=名称
+      count: unit=stocks; source=tushare ths_index; desc=成分个数
+      exchange: source=tushare ths_index; desc=交易所
+      list_date: source=tushare ths_index; desc=上市日期
+      type: source=tushare ths_index; desc=N概念指数S特色指数
+  idx_ths_daily:
+    api: ths_daily
+    doc: https://tushare.pro/document/2?doc_id=260
+    columns:
+      ts_code: source=tushare ths_daily; desc=TS指数代码
+      trade_date: source=tushare ths_daily; desc=交易日
+      open: unit=dimensionless; source=tushare ths_daily; desc=开盘点位
+      high: unit=dimensionless; source=tushare ths_daily; desc=最高点位
+      low: unit=dimensionless; source=tushare ths_daily; desc=最低点位
+      close: unit=dimensionless; source=tushare ths_daily; desc=收盘点位
+      pre_close: unit=dimensionless; source=tushare ths_daily; desc=昨日收盘点
+      avg_price: source=tushare ths_daily; desc=平均价; needs_review=1
+      change: unit=dimensionless; source=tushare ths_daily; desc=涨跌点位
+      pct_chg: unit=percent (%); source=tushare ths_daily; desc=涨跌幅
+      vol: unit=lots; source=tushare ths_daily; desc=成交量（手）
+      turnover_rate: unit=percent (%); source=tushare ths_daily; desc=换手率（%）
+  idx_ths_member:
+    api: ths_member
+    doc: https://tushare.pro/document/2?doc_id=261
+    columns:
+      ts_code: source=tushare ths_member; desc=指数代码
+      con_code: source=tushare ths_member; desc=股票代码
+      con_name: source=tushare ths_member; desc=股票名称
+  macro_cn_cpi:
+    api: cn_cpi
+    doc: https://tushare.pro/document/2?doc_id=228
+    columns:
+      month: source=tushare cn_cpi; desc=月份YYYYMM
+      nt_val: source=tushare cn_cpi; desc=全国当月值; needs_review=1
+      nt_yoy: unit=percent (%); source=tushare cn_cpi; desc=全国同比（%）
+      nt_mom: unit=percent (%); source=tushare cn_cpi; desc=全国环比（%）
+      nt_accu: source=tushare cn_cpi; desc=全国累计值; needs_review=1
+      town_val: source=tushare cn_cpi; desc=城市当月值; needs_review=1
+      town_yoy: unit=percent (%); source=tushare cn_cpi; desc=城市同比（%）
+      town_mom: unit=percent (%); source=tushare cn_cpi; desc=城市环比（%）
+      town_accu: source=tushare cn_cpi; desc=城市累计值; needs_review=1
+      cnt_val: source=tushare cn_cpi; desc=农村当月值; needs_review=1
+      cnt_yoy: unit=percent (%); source=tushare cn_cpi; desc=农村同比（%）
+      cnt_mom: unit=percent (%); source=tushare cn_cpi; desc=农村环比（%）
+      cnt_accu: source=tushare cn_cpi; desc=农村累计值; needs_review=1
+  macro_cn_gdp:
+    api: cn_gdp
+    doc: https://tushare.pro/document/2?doc_id=227
+    columns:
+      quarter: source=tushare cn_gdp; desc=季度
+      gdp: unit=亿元; source=tushare cn_gdp; desc=GDP累计值（亿元）
+      gdp_yoy: unit=percent (%); source=tushare cn_gdp; desc=当季同比增速（%）
+      pi: unit=亿元; source=tushare cn_gdp; desc=第一产业累计值（亿元）
+      pi_yoy: unit=percent (%); source=tushare cn_gdp; desc=第一产业同比增速（%）
+      si: unit=亿元; source=tushare cn_gdp; desc=第二产业累计值（亿元）
+      si_yoy: unit=percent (%); source=tushare cn_gdp; desc=第二产业同比增速（%）
+      ti: unit=亿元; source=tushare cn_gdp; desc=第三产业累计值（亿元）
+      ti_yoy: unit=percent (%); source=tushare cn_gdp; desc=第三产业同比增速（%）
+  macro_cn_m:
+    api: cn_m
+    doc: https://tushare.pro/document/2?doc_id=242
+    columns:
+      month: source=tushare cn_m; desc=月份YYYYMM
+      m0: unit=亿元; source=tushare cn_m; desc=M0（亿元）
+      m0_yoy: unit=percent (%); source=tushare cn_m; desc=M0同比（%）
+      m0_mom: unit=percent (%); source=tushare cn_m; desc=M0环比（%）
+      m1: unit=亿元; source=tushare cn_m; desc=M1（亿元）
+      m1_yoy: unit=percent (%); source=tushare cn_m; desc=M1同比（%）
+      m1_mom: unit=percent (%); source=tushare cn_m; desc=M1环比（%）
+      m2: unit=亿元; source=tushare cn_m; desc=M2（亿元）
+      m2_yoy: unit=percent (%); source=tushare cn_m; desc=M2同比（%）
+      m2_mom: unit=percent (%); source=tushare cn_m; desc=M2环比（%）
+  macro_cn_pmi:
+    api: cn_pmi
+    doc: https://tushare.pro/document/2?doc_id=325
+    columns:
+      month: source=tushare cn_pmi; desc=月份YYYYMM
+      pmi010000: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI
+      pmi010100: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:企业规模/大型企业
+      pmi010200: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:企业规模/中型企业
+      pmi010300: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:企业规模/小型企业
+      pmi010400: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:构成指数/生产指数
+      pmi010401: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:构成指数/生产指数:企业规模/大型企业
+      pmi010402: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:构成指数/生产指数:企业规模/中型企业
+      pmi010403: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:构成指数/生产指数:企业规模/小型企业
+      pmi010500: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:构成指数/新订单指数
+      pmi010501: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:构成指数/新订单指数:企业规模/大型企业
+      pmi010502: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:构成指数/新订单指数:企业规模/中型企业
+      pmi010503: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:构成指数/新订单指数:企业规模/小型企业
+      pmi010600: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:构成指数/供应商配送时间指数
+      pmi010601: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:构成指数/供应商配送时间指数:企业规模/大型企业
+      pmi010602: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:构成指数/供应商配送时间指数:企业规模/中型企业
+      pmi010603: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:构成指数/供应商配送时间指数:企业规模/小型企业
+      pmi010700: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:构成指数/原材料库存指数
+      pmi010701: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:构成指数/原材料库存指数:企业规模/大型企业
+      pmi010702: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:构成指数/原材料库存指数:企业规模/中型企业
+      pmi010703: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:构成指数/原材料库存指数:企业规模/小型企业
+      pmi010800: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:构成指数/从业人员指数
+      pmi010801: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:构成指数/从业人员指数:企业规模/大型企业
+      pmi010802: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:构成指数/从业人员指数:企业规模/中型企业
+      pmi010803: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:构成指数/从业人员指数:企业规模/小型企业
+      pmi010900: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:其他/新出口订单
+      pmi011000: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:其他/进口
+      pmi011100: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:其他/采购量
+      pmi011200: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:其他/主要原材料购进价格
+      pmi011300: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:其他/出厂价格
+      pmi011400: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:其他/产成品库存
+      pmi011500: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:其他/在手订单
+      pmi011600: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:其他/生产经营活动预期
+      pmi011700: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:分行业/装备制造业
+      pmi011800: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:分行业/高技术制造业
+      pmi011900: unit=dimensionless; source=tushare cn_pmi; desc=制造业PMI:分行业/基础原材料制造业
+      pmi020100: unit=dimensionless; source=tushare cn_pmi; desc=非制造业PMI:商务活动
+      pmi020101: unit=dimensionless; source=tushare cn_pmi; desc=非制造业PMI:商务活动:分行业/建筑业
+      pmi020102: unit=dimensionless; source=tushare cn_pmi; desc=非制造业PMI:商务活动:分行业/服务业业
+      pmi020200: unit=dimensionless; source=tushare cn_pmi; desc=非制造业PMI:新订单指数
+      pmi020201: unit=dimensionless; source=tushare cn_pmi; desc=非制造业PMI:新订单指数:分行业/建筑业
+      pmi020202: unit=dimensionless; source=tushare cn_pmi; desc=非制造业PMI:新订单指数:分行业/服务业
+      pmi020300: unit=dimensionless; source=tushare cn_pmi; desc=非制造业PMI:投入品价格指数
+      pmi020301: unit=dimensionless; source=tushare cn_pmi; desc=非制造业PMI:投入品价格指数:分行业/建筑业
+      pmi020302: unit=dimensionless; source=tushare cn_pmi; desc=非制造业PMI:投入品价格指数:分行业/服务业
+      pmi020400: unit=dimensionless; source=tushare cn_pmi; desc=非制造业PMI:销售价格指数
+      pmi020401: unit=dimensionless; source=tushare cn_pmi; desc=非制造业PMI:销售价格指数:分行业/建筑业
+      pmi020402: unit=dimensionless; source=tushare cn_pmi; desc=非制造业PMI:销售价格指数:分行业/服务业
+      pmi020500: unit=dimensionless; source=tushare cn_pmi; desc=非制造业PMI:从业人员指数
+      pmi020501: unit=dimensionless; source=tushare cn_pmi; desc=非制造业PMI:从业人员指数:分行业/建筑业
+      pmi020502: unit=dimensionless; source=tushare cn_pmi; desc=非制造业PMI:从业人员指数:分行业/服务业
+      pmi020600: unit=dimensionless; source=tushare cn_pmi; desc=非制造业PMI:业务活动预期指数
+      pmi020601: unit=dimensionless; source=tushare cn_pmi; desc=非制造业PMI:业务活动预期指数:分行业/建筑业
+      pmi020602: unit=dimensionless; source=tushare cn_pmi; desc=非制造业PMI:业务活动预期指数:分行业/服务业
+      pmi020700: unit=dimensionless; source=tushare cn_pmi; desc=非制造业PMI:新出口订单
+      pmi020800: unit=dimensionless; source=tushare cn_pmi; desc=非制造业PMI:在手订单
+      pmi020900: unit=dimensionless; source=tushare cn_pmi; desc=非制造业PMI:存货
+      pmi021000: unit=dimensionless; source=tushare cn_pmi; desc=非制造业PMI:供应商配送时间
+      pmi030000: unit=dimensionless; source=tushare cn_pmi; desc=中国综合PMI:产出指数
+  macro_cn_ppi:
+    api: cn_ppi
+    doc: https://tushare.pro/document/2?doc_id=245
+    columns:
+      month: source=tushare cn_ppi; desc=月份YYYYMM
+      ppi_yoy: unit=percent (%); source=tushare cn_ppi; desc=PPI：全部工业品：当月同比
+      ppi_mp_yoy: unit=percent (%); source=tushare cn_ppi; desc=PPI：生产资料：当月同比
+      ppi_mp_qm_yoy: unit=percent (%); source=tushare cn_ppi; desc=PPI：生产资料：采掘业：当月同比
+      ppi_mp_rm_yoy: unit=percent (%); source=tushare cn_ppi; desc=PPI：生产资料：原料业：当月同比
+      ppi_mp_p_yoy: unit=percent (%); source=tushare cn_ppi; desc=PPI：生产资料：加工业：当月同比
+      ppi_cg_yoy: unit=percent (%); source=tushare cn_ppi; desc=PPI：生活资料：当月同比
+      ppi_cg_f_yoy: unit=percent (%); source=tushare cn_ppi; desc=PPI：生活资料：食品类：当月同比
+      ppi_cg_c_yoy: unit=percent (%); source=tushare cn_ppi; desc=PPI：生活资料：衣着类：当月同比
+      ppi_cg_adu_yoy: unit=percent (%); source=tushare cn_ppi; desc=PPI：生活资料：一般日用品类：当月同比
+      ppi_cg_dcg_yoy: unit=percent (%); source=tushare cn_ppi; desc=PPI：生活资料：耐用消费品类：当月同比
+      ppi_mom: unit=percent (%); source=tushare cn_ppi; desc=PPI：全部工业品：环比
+      ppi_mp_mom: unit=percent (%); source=tushare cn_ppi; desc=PPI：生产资料：环比
+      ppi_mp_qm_mom: unit=percent (%); source=tushare cn_ppi; desc=PPI：生产资料：采掘业：环比
+      ppi_mp_rm_mom: unit=percent (%); source=tushare cn_ppi; desc=PPI：生产资料：原料业：环比
+      ppi_mp_p_mom: unit=percent (%); source=tushare cn_ppi; desc=PPI：生产资料：加工业：环比
+      ppi_cg_mom: unit=percent (%); source=tushare cn_ppi; desc=PPI：生活资料：环比
+      ppi_cg_f_mom: unit=percent (%); source=tushare cn_ppi; desc=PPI：生活资料：食品类：环比
+      ppi_cg_c_mom: unit=percent (%); source=tushare cn_ppi; desc=PPI：生活资料：衣着类：环比
+      ppi_cg_adu_mom: unit=percent (%); source=tushare cn_ppi; desc=PPI：生活资料：一般日用品类：环比
+      ppi_cg_dcg_mom: unit=percent (%); source=tushare cn_ppi; desc=PPI：生活资料：耐用消费品类：环比
+      ppi_accu: unit=percent (%); source=tushare cn_ppi; desc=PPI：全部工业品：累计同比
+      ppi_mp_accu: unit=percent (%); source=tushare cn_ppi; desc=PPI：生产资料：累计同比
+      ppi_mp_qm_accu: unit=percent (%); source=tushare cn_ppi; desc=PPI：生产资料：采掘业：累计同比
+      ppi_mp_rm_accu: unit=percent (%); source=tushare cn_ppi; desc=PPI：生产资料：原料业：累计同比
+      ppi_mp_p_accu: unit=percent (%); source=tushare cn_ppi; desc=PPI：生产资料：加工业：累计同比
+      ppi_cg_accu: unit=percent (%); source=tushare cn_ppi; desc=PPI：生活资料：累计同比
+      ppi_cg_f_accu: unit=percent (%); source=tushare cn_ppi; desc=PPI：生活资料：食品类：累计同比
+      ppi_cg_c_accu: unit=percent (%); source=tushare cn_ppi; desc=PPI：生活资料：衣着类：累计同比
+      ppi_cg_adu_accu: unit=percent (%); source=tushare cn_ppi; desc=PPI：生活资料：一般日用品类：累计同比
+      ppi_cg_dcg_accu: unit=percent (%); source=tushare cn_ppi; desc=PPI：生活资料：耐用消费品类：累计同比
+  macro_hibor:
+    api: hibor
+    doc: https://tushare.pro/document/2?doc_id=153
+    columns:
+      date: source=tushare hibor; desc=日期
+      "on": unit=percent (%); source=tushare hibor; desc=隔夜
+      1w: unit=percent (%); source=tushare hibor; desc=1周
+      2w: unit=percent (%); source=tushare hibor; desc=2周
+      1m: unit=percent (%); source=tushare hibor; desc=1个月
+      2m: unit=percent (%); source=tushare hibor; desc=2个月
+      3m: unit=percent (%); source=tushare hibor; desc=3个月
+      6m: unit=percent (%); source=tushare hibor; desc=6个月
+      12m: unit=percent (%); source=tushare hibor; desc=12个月
+  macro_lpr:
+    api: shibor_lpr
+    doc: https://tushare.pro/document/2?doc_id=151
+    columns:
+      date: source=tushare shibor_lpr; desc=日期
+      1y: unit=percent (%); source=tushare shibor_lpr; desc=1年贷款利率
+      5y: unit=percent (%); source=tushare shibor_lpr; desc=5年贷款利率
+  macro_sf_month:
+    api: sf_month
+    doc: https://tushare.pro/document/2?doc_id=310
+    columns:
+      month: source=tushare sf_month; desc=月度
+      inc_month: unit=亿元; source=tushare sf_month; desc=社融增量当月值（亿元）
+      inc_cumval: unit=亿元; source=tushare sf_month; desc=社融增量累计值（亿元）
+      stk_endval: unit=万亿元; source=tushare sf_month; desc=社融存量期末值（万亿元）
+  macro_shibor:
+    api: shibor
+    doc: https://tushare.pro/document/2?doc_id=149
+    columns:
+      date: source=tushare shibor; desc=日期
+      "on": unit=percent (%); source=tushare shibor; desc=隔夜
+      1w: unit=percent (%); source=tushare shibor; desc=1周
+      2w: unit=percent (%); source=tushare shibor; desc=2周
+      1m: unit=percent (%); source=tushare shibor; desc=1个月
+      3m: unit=percent (%); source=tushare shibor; desc=3个月
+      6m: unit=percent (%); source=tushare shibor; desc=6个月
+      9m: unit=percent (%); source=tushare shibor; desc=9个月
+      1y: unit=percent (%); source=tushare shibor; desc=1年
+  macro_shibor_quote:
+    api: shibor_quote
+    doc: https://tushare.pro/document/2?doc_id=150
+    columns:
+      date: source=tushare shibor_quote; desc=日期
+      bank: source=tushare shibor_quote; desc=报价银行
+      on_b: unit=percent (%); source=tushare shibor_quote; desc=隔夜_Bid
+      on_a: unit=percent (%); source=tushare shibor_quote; desc=隔夜_Ask
+      1w_b: unit=percent (%); source=tushare shibor_quote; desc=1周_Bid
+      1w_a: unit=percent (%); source=tushare shibor_quote; desc=1周_Ask
+      2w_b: unit=percent (%); source=tushare shibor_quote; desc=2周_Bid
+      2w_a: unit=percent (%); source=tushare shibor_quote; desc=2周_Ask
+      1m_b: unit=percent (%); source=tushare shibor_quote; desc=1月_Bid
+      1m_a: unit=percent (%); source=tushare shibor_quote; desc=1月_Ask
+      3m_b: unit=percent (%); source=tushare shibor_quote; desc=3月_Bid
+      3m_a: unit=percent (%); source=tushare shibor_quote; desc=3月_Ask
+      6m_b: unit=percent (%); source=tushare shibor_quote; desc=6月_Bid
+      6m_a: unit=percent (%); source=tushare shibor_quote; desc=6月_Ask
+      9m_b: unit=percent (%); source=tushare shibor_quote; desc=9月_Bid
+      9m_a: unit=percent (%); source=tushare shibor_quote; desc=9月_Ask
+      1y_b: unit=percent (%); source=tushare shibor_quote; desc=1年_Bid
+      1y_a: unit=percent (%); source=tushare shibor_quote; desc=1年_Ask
+  macro_slb_len:
+    api: slb_len
+    doc: https://tushare.pro/document/2?doc_id=331
+    columns:
+      trade_date: source=tushare slb_len; desc=交易日期
+      ob: unit=亿元; source=tushare slb_len; desc=期初余额(亿元)
+      auc_amount: unit=亿元; source=tushare slb_len; desc=竞价成交金额(亿元)
+      repo_amount: unit=亿元; source=tushare slb_len; desc=再借成交金额(亿元)
+      repay_amount: unit=亿元; source=tushare slb_len; desc=偿还金额(亿元)
+      cb: unit=亿元; source=tushare slb_len; desc=期末余额(亿元)
+  macro_wz_index:
+    api: wz_index
+    doc: https://tushare.pro/document/2?doc_id=173
+    columns:
+      date: source=tushare wz_index; desc=日期
+      comp_rate: unit=percent (%); source=tushare wz_index; desc=温州民间融资综合利率指数 (%，下同)
+      center_rate: unit=percent (%); source=tushare wz_index; desc=民间借贷服务中心利率
+      micro_rate: unit=percent (%); source=tushare wz_index; desc=小额贷款公司放款利率
+      cm_rate: unit=percent (%); source=tushare wz_index; desc=民间资本管理公司融资价格
+      sdb_rate: unit=percent (%); source=tushare wz_index; desc=社会直接借贷利率
+      om_rate: unit=percent (%); source=tushare wz_index; desc=其他市场主体利率
+      aa_rate: unit=percent (%); source=tushare wz_index; desc=农村互助会互助金费率
+      m1_rate: unit=percent (%); source=tushare wz_index; desc=温州地区民间借贷分期限利率（一月期）
+      m3_rate: unit=percent (%); source=tushare wz_index; desc=温州地区民间借贷分期限利率（三月期）
+      m6_rate: unit=percent (%); source=tushare wz_index; desc=温州地区民间借贷分期限利率（六月期）
+      m12_rate: unit=percent (%); source=tushare wz_index; desc=温州地区民间借贷分期限利率（一年期）
+      long_rate: unit=percent (%); source=tushare wz_index; desc=温州地区民间借贷分期限利率（长期）
+  stk_adj_factor:
+    api: adj_factor
+    doc: https://tushare.pro/document/2?doc_id=28
+    columns:
+      ts_code: source=tushare adj_factor; desc=股票代码
+      trade_date: source=tushare adj_factor; desc=交易日期
+      adj_factor: unit=dimensionless; source=tushare adj_factor; desc=复权因子
+  stk_alert:
+    api: stk_alert
+    doc: https://tushare.pro/document/2?doc_id=453
+    columns:
+      ts_code: source=tushare stk_alert; desc=股票代码
+      name: source=tushare stk_alert; desc=股票名称
+      start_date: source=tushare stk_alert; desc=交易所重点提示起始日期
+      end_date: source=tushare stk_alert; desc=交易所重点提示参考截至日期
+      type: source=tushare stk_alert; desc=提示类型
+  stk_auction_close:
+    api: stk_auction_c
+    doc: https://tushare.pro/document/2?doc_id=354
+    columns:
+      ts_code: source=tushare stk_auction_c; desc=股票代码
+      trade_date: source=tushare stk_auction_c; desc=交易日期
+      close: source=tushare stk_auction_c; desc=收盘集合竞价收盘价; needs_review=1
+      open: source=tushare stk_auction_c; desc=收盘集合竞价开盘价; needs_review=1
+      high: source=tushare stk_auction_c; desc=收盘集合竞价最高价; needs_review=1
+      low: source=tushare stk_auction_c; desc=收盘集合竞价最低价; needs_review=1
+      vol: unit=shares; source=tushare stk_auction_c; desc=收盘集合竞价成交量（股）
+      amount: unit=yuan (CNY); source=tushare stk_auction_c; desc=收盘集合竞价成交额（元 ）
+      vwap: source=tushare stk_auction_c; desc=收盘集合竞价均价; needs_review=1
+  stk_auction_open:
+    api: stk_auction_o
+    doc: https://tushare.pro/document/2?doc_id=353
+    columns:
+      ts_code: source=tushare stk_auction_o; desc=股票代码
+      trade_date: source=tushare stk_auction_o; desc=交易日期
+      close: source=tushare stk_auction_o; desc=开盘集合竞价收盘价; needs_review=1
+      open: source=tushare stk_auction_o; desc=开盘集合竞价开盘价; needs_review=1
+      high: source=tushare stk_auction_o; desc=开盘集合竞价最高价; needs_review=1
+      low: source=tushare stk_auction_o; desc=开盘集合竞价最低价; needs_review=1
+      vol: unit=shares; source=tushare stk_auction_o; desc=开盘集合竞价成交量（股）
+      amount: unit=yuan (CNY); source=tushare stk_auction_o; desc=开盘集合竞价成交额（元）
+      vwap: source=tushare stk_auction_o; desc=开盘集合竞价均价; needs_review=1
+  stk_bak_daily:
+    api: bak_daily
+    doc: https://tushare.pro/document/2?doc_id=255
+    columns:
+      ts_code: source=tushare bak_daily; desc=股票代码
+      trade_date: source=tushare bak_daily; desc=交易日期
+      name: source=tushare bak_daily; desc=股票名称
+      pct_chg: unit=percent (%); source=tushare bak_daily; desc=涨跌幅
+      close: source=tushare bak_daily; desc=收盘价; needs_review=1
+      change: source=tushare bak_daily; desc=涨跌额; needs_review=1
+      open: source=tushare bak_daily; desc=开盘价; needs_review=1
+      high: source=tushare bak_daily; desc=最高价; needs_review=1
+      low: source=tushare bak_daily; desc=最低价; needs_review=1
+      pre_close: source=tushare bak_daily; desc=昨收价; needs_review=1
+      vol_ratio: unit=ratio; source=tushare bak_daily; desc=量比
+      turn_over: unit=percent (%); source=tushare bak_daily; desc=换手率
+      swing: unit=percent (%); source=tushare bak_daily; desc=振幅
+      vol: source=tushare bak_daily; desc=成交量; needs_review=1
+      amount: source=tushare bak_daily; desc=成交额; needs_review=1
+      selling: unit=lots; source=tushare bak_daily; desc=内盘（主动卖，手）
+      buying: unit=lots; source=tushare bak_daily; desc=外盘（主动买， 手）
+      total_share: unit=亿股; source=tushare bak_daily; desc=总股本(亿)
+      float_share: unit=亿股; source=tushare bak_daily; desc=流通股本(亿)
+      pe: unit=ratio; source=tushare bak_daily; desc=市盈(动)
+      industry: source=tushare bak_daily; desc=所属行业
+      area: source=tushare bak_daily; desc=所属地域
+      float_mv: source=tushare bak_daily; desc=流通市值; needs_review=1
+      total_mv: source=tushare bak_daily; desc=总市值; needs_review=1
+      avg_price: source=tushare bak_daily; desc=平均价; needs_review=1
+      strength: unit=percent (%); source=tushare bak_daily; desc=强弱度(%)
+      activity: unit=percent (%); source=tushare bak_daily; desc=活跃度(%)
+      avg_turnover: source=tushare bak_daily; desc=笔换手; needs_review=1
+      attack: unit=percent (%); source=tushare bak_daily; desc=攻击波(%)
+      interval_3: unit=percent (%); source=tushare bak_daily; desc=近3月涨幅
+      interval_6: unit=percent (%); source=tushare bak_daily; desc=近6月涨幅
+  stk_broker_recommend:
+    api: broker_recommend
+    doc: https://tushare.pro/document/2?doc_id=267
+    columns:
+      month: source=tushare broker_recommend; desc=月度
+      broker: source=tushare broker_recommend; desc=券商
+      ts_code: source=tushare broker_recommend; desc=股票代码
+      name: source=tushare broker_recommend; desc=股票简称
+  stk_daily_basic:
+    api: daily_basic
+    doc: https://tushare.pro/document/2?doc_id=32
+    columns:
+      ts_code: source=tushare daily_basic; desc=TS股票代码
+      trade_date: source=tushare daily_basic; desc=交易日期
+      close: source=tushare daily_basic; desc=当日收盘价; needs_review=1
+      turnover_rate: unit=percent (%); source=tushare daily_basic; desc=换手率（%） (成交量/无限售流通股数)
+      turnover_rate_f: unit=percent (%); source=tushare daily_basic; desc=换手率（%）（自由流通股）(成交量/自由流通股数)
+      volume_ratio: unit=ratio; source=tushare daily_basic; desc=量比 VOL/MA
+      pe: unit=ratio; source=tushare daily_basic; desc=市盈率（总市值/净利润， 亏损的PE为空）
+      pe_ttm: unit=ratio; source=tushare daily_basic; desc=市盈率（ 总市值/净利润TTM，亏损的PE为空）
+      pb: unit=ratio; source=tushare daily_basic; desc=市净率（总市值/(净资产-其他权益工具)）
+      ps: unit=ratio; source=tushare daily_basic; desc=市销率 (总市值/营业收入(最新年报))
+      ps_ttm: unit=ratio; source=tushare daily_basic; desc=市销率（TTM）(总市值/营业收入TTM)
+      dv_ratio: unit=percent (%); source=tushare daily_basic; desc=股息率 （%），除息日发生在去年期间的派现
+      dv_ttm: unit=percent (%); source=tushare daily_basic; desc=股息率（TTM）（%），除息日在近12个月且分红报告期在12个月以内的派现
+      total_share: unit=万股; source=tushare daily_basic; desc=总股本 （万股）
+      float_share: unit=万股; source=tushare daily_basic; desc=流通股本 （万股）
+      free_share: unit=万股; source=tushare daily_basic; desc=自由流通股本 （万股）
+      total_mv: unit=万元 (ten-thousand CNY); source=tushare daily_basic; desc=总市值 （万元）
+      circ_mv: unit=万元 (ten-thousand CNY); source=tushare daily_basic; desc=流通市值（万元）
+  stk_ggt_daily:
+    api: ggt_daily
+    doc: https://tushare.pro/document/2
+    columns:
+      trade_date: caliber=无官方文档, desc按列名推断; source=tushare ggt_daily; desc=交易日期; needs_review=1
+      buy_amount: caliber=无官方文档, desc按列名推断; source=tushare ggt_daily; desc=买入成交金额; needs_review=1
+      buy_volume: caliber=无官方文档, desc按列名推断; source=tushare ggt_daily; desc=买入成交数量; needs_review=1
+      sell_amount: caliber=无官方文档, desc按列名推断; source=tushare ggt_daily; desc=卖出成交金额; needs_review=1
+      sell_volume: caliber=无官方文档, desc按列名推断; source=tushare ggt_daily; desc=卖出成交数量; needs_review=1
+  stk_ggt_top10:
+    api: ggt_top10
+    doc: https://tushare.pro/document/2
+    columns:
+      trade_date: caliber=无官方文档, desc按列名推断; source=tushare ggt_top10; desc=交易日期; needs_review=1
+      ts_code: caliber=无官方文档, desc按列名推断; source=tushare ggt_top10; desc=股票代码; needs_review=1
+      name: caliber=无官方文档, desc按列名推断; source=tushare ggt_top10; desc=股票名称; needs_review=1
+      close: caliber=无官方文档, desc按列名推断; source=tushare ggt_top10; desc=收盘价; needs_review=1
+      p_change: caliber=无官方文档, desc按列名推断; source=tushare ggt_top10; desc=涨跌幅; needs_review=1
+      rank: caliber=无官方文档, desc按列名推断; source=tushare ggt_top10; desc=资金排名; needs_review=1
+      market_type: caliber=无官方文档, desc按列名推断; source=tushare ggt_top10; desc=市场类型(港股通上海/深圳); needs_review=1
+      amount: caliber=无官方文档, desc按列名推断; source=tushare ggt_top10; desc=成交金额; needs_review=1
+      net_amount: caliber=无官方文档, desc按列名推断; source=tushare ggt_top10; desc=净成交金额; needs_review=1
+      sh_amount: caliber=无官方文档, desc按列名推断; source=tushare ggt_top10; desc=港股通(上海)成交金额; needs_review=1
+      sh_net_amount: caliber=无官方文档, desc按列名推断; source=tushare ggt_top10; desc=港股通(上海)净成交金额; needs_review=1
+      sh_buy: caliber=无官方文档, desc按列名推断; source=tushare ggt_top10; desc=港股通(上海)买入金额; needs_review=1
+      sh_sell: caliber=无官方文档, desc按列名推断; source=tushare ggt_top10; desc=港股通(上海)卖出金额; needs_review=1
+      sz_amount: caliber=无官方文档, desc按列名推断; source=tushare ggt_top10; desc=港股通(深圳)成交金额; needs_review=1
+      sz_net_amount: caliber=无官方文档, desc按列名推断; source=tushare ggt_top10; desc=港股通(深圳)净成交金额; needs_review=1
+      sz_buy: caliber=无官方文档, desc按列名推断; source=tushare ggt_top10; desc=港股通(深圳)买入金额; needs_review=1
+      sz_sell: caliber=无官方文档, desc按列名推断; source=tushare ggt_top10; desc=港股通(深圳)卖出金额; needs_review=1
+  stk_high_shock:
+    api: stk_high_shock
+    doc: https://tushare.pro/document/2?doc_id=452
+    columns:
+      ts_code: source=tushare stk_high_shock; desc=股票代码
+      trade_date: source=tushare stk_high_shock; desc=公告日期
+      name: source=tushare stk_high_shock; desc=股票名称
+      trade_market: source=tushare stk_high_shock; desc=交易所
+      reason: source=tushare stk_high_shock; desc=异常说明
+      period: source=tushare stk_high_shock; desc=异常期间
+  stk_hm_detail:
+    api: hm_detail
+    doc: https://tushare.pro/document/2?doc_id=312
+    columns:
+      trade_date: source=tushare hm_detail; desc=交易日期
+      ts_code: source=tushare hm_detail; desc=股票代码
+      ts_name: source=tushare hm_detail; desc=股票名称
+      buy_amount: unit=yuan (CNY); source=tushare hm_detail; desc=买入金额（元）
+      sell_amount: unit=yuan (CNY); source=tushare hm_detail; desc=卖出金额（元）
+      net_amount: unit=yuan (CNY); source=tushare hm_detail; desc=净买卖（元）
+      hm_name: source=tushare hm_detail; desc=游资名称
+      hm_orgs: source=tushare hm_detail; desc=关联机构（一般为营业部或机构专用）
+  stk_hsgt_top10:
+    api: hsgt_top10
+    doc: https://tushare.pro/document/2?doc_id=48
+    columns:
+      trade_date: source=tushare hsgt_top10; desc=交易日期
+      ts_code: source=tushare hsgt_top10; desc=股票代码
+      name: source=tushare hsgt_top10; desc=股票名称
+      close: source=tushare hsgt_top10; desc=收盘价; needs_review=1
+      change: source=tushare hsgt_top10; desc=涨跌额; needs_review=1
+      rank: source=tushare hsgt_top10; desc=资金排名
+      market_type: source=tushare hsgt_top10; desc=市场类型（1：沪市 3：深市）
+      amount: unit=yuan (CNY); source=tushare hsgt_top10; desc=成交金额（元）
+      net_amount: unit=yuan (CNY); source=tushare hsgt_top10; desc=净成交金额（元）
+      buy: unit=yuan (CNY); source=tushare hsgt_top10; desc=买入金额（元）
+      sell: unit=yuan (CNY); source=tushare hsgt_top10; desc=卖出金额（元）
+  stk_kpl_concept:
+    api: kpl_concept
+    doc: https://tushare.pro/document/2?doc_id=351
+    columns:
+      trade_date: source=tushare kpl_concept; desc=交易日期
+      ts_code: source=tushare kpl_concept; desc=题材ID
+      name: source=tushare kpl_concept; desc=题材名称
+      z_t_num: source=tushare kpl_concept; desc=z_t_num(文档描述缺失); needs_review=1
+      up_num: source=tushare kpl_concept; desc=up_num(文档描述缺失); needs_review=1
+  stk_limit_cpt_list:
+    api: limit_cpt_list
+    doc: https://tushare.pro/document/2?doc_id=357
+    columns:
+      ts_code: source=tushare limit_cpt_list; desc=板块代码
+      name: source=tushare limit_cpt_list; desc=板块名称
+      trade_date: source=tushare limit_cpt_list; desc=交易日期
+      days: unit=days; source=tushare limit_cpt_list; desc=上榜天数
+      up_stat: source=tushare limit_cpt_list; desc=连板高度
+      cons_nums: unit=stocks; source=tushare limit_cpt_list; desc=连板家数
+      up_nums: unit=stocks; source=tushare limit_cpt_list; desc=涨停家数
+      pct_chg: unit=percent (%); source=tushare limit_cpt_list; desc=涨跌幅%
+      rank: source=tushare limit_cpt_list; desc=板块热点排名
+  stk_limit_list_ths:
+    api: limit_list_ths
+    doc: https://tushare.pro/document/2?doc_id=355
+    columns:
+      trade_date: source=tushare limit_list_ths; desc=交易日期
+      ts_code: source=tushare limit_list_ths; desc=股票代码
+      name: source=tushare limit_list_ths; desc=股票名称
+      price: unit=yuan (CNY); source=tushare limit_list_ths; desc=收盘价(元)
+      pct_chg: unit=percent (%); source=tushare limit_list_ths; desc=涨跌幅%
+      open_num: unit=times; source=tushare limit_list_ths; desc=打开次数
+      lu_desc: source=tushare limit_list_ths; desc=涨停原因
+      limit_type: source=tushare limit_list_ths; desc=板单类别
+      tag: source=tushare limit_list_ths; desc=涨停标签
+      status: source=tushare limit_list_ths; desc=涨停状态（N连板、一字板）
+      limit_order: source=tushare limit_list_ths; desc=封单量(元|个); needs_review=1
+      limit_amount: source=tushare limit_list_ths; desc=封单额(元|个); needs_review=1
+      turnover_rate: unit=percent (%); source=tushare limit_list_ths; desc=换手率%
+      free_float: source=tushare limit_list_ths; desc=实际流通(元|个); needs_review=1
+      lu_limit_order: source=tushare limit_list_ths; desc=最大封单(元|个); needs_review=1
+      limit_up_suc_rate: source=tushare limit_list_ths; desc=近一年涨停封板率; needs_review=1
+      turnover: source=tushare limit_list_ths; desc=成交额; needs_review=1
+      market_type: source=tushare limit_list_ths; desc=股票类型：HS沪深主板、GEM创业板、STAR科创板
+  stk_limit_step:
+    api: limit_step
+    doc: https://tushare.pro/document/2?doc_id=356
+    columns:
+      ts_code: source=tushare limit_step; desc=代码
+      name: source=tushare limit_step; desc=名称
+      trade_date: source=tushare limit_step; desc=交易日期
+      nums: unit=times; source=tushare limit_step; desc=连板次数
+  stk_margin_coll:
+    api: margin_coll
+    doc: https://tushare.pro/document/2?doc_id=541
+    columns:
+      trade_date: source=tushare margin_coll; desc=统计日期，YYYYMMDD
+      ts_code: source=tushare margin_coll; desc=股票代码
+      seq_no: source=tushare margin_coll; desc=序号
+      name: source=tushare margin_coll; desc=股票名称
+      pre_qty: unit=万股; source=tushare margin_coll; desc=上一交易日担保证券数量（万股）
+      change_qty: unit=万股; source=tushare margin_coll; desc=当日担保证券数量变动（万股）
+      qty: unit=万股; source=tushare margin_coll; desc=当日担保证券数量（万股）
+      guar_mcap: unit=亿元; source=tushare margin_coll; desc=担保证券市值（亿元）
+      total_mcap: unit=亿元; source=tushare margin_coll; desc=证券总市值（亿元）
+      guar_ratio: unit=percent (%); source=tushare margin_coll; desc=担保证券市值占该证券总市值比重（%）
+  stk_margin_mkt_d:
+    api: margin_mkt_d
+    doc: https://tushare.pro/document/2?doc_id=539
+    columns:
+      trade_date: source=tushare margin_mkt_d; desc=交易日期
+      fin_balance: unit=亿元; source=tushare margin_mkt_d; desc=融资余额（亿）
+      sec_balance: unit=亿元; source=tushare margin_mkt_d; desc=融券余额（亿）
+      total_balance: unit=亿元; source=tushare margin_mkt_d; desc=融资融券余额（亿）
+      balance_ratio: unit=percent (%); source=tushare margin_mkt_d; desc=两融余额占A股流通市值比重(%)
+      fin_buy_amt: unit=亿元; source=tushare margin_mkt_d; desc=融资买入额（亿）
+      sec_sell_amt: unit=亿元; source=tushare margin_mkt_d; desc=融券卖出额（亿）
+      total_trade_amt: unit=亿元; source=tushare margin_mkt_d; desc=融资融券交易额（亿）
+      trade_amt_ratio: unit=ratio; caliber=原值小数(非百分值); source=tushare margin_mkt_d; desc=两融交易额占A股交易额比重（原值，小数）
+      broker_num: source=tushare margin_mkt_d; desc=证券公司数量（家）
+      branch_num: source=tushare margin_mkt_d; desc=营业部数量（家）
+      individual_investor_num: source=tushare margin_mkt_d; desc=个人投资者数量（万名）
+      institution_investor_num: source=tushare margin_mkt_d; desc=机构投资者数量（家）
+      trading_investor_num: source=tushare margin_mkt_d; desc=参与交易的投资者数量（名）
+      debt_investor_num: source=tushare margin_mkt_d; desc=有融资融券负债的投资者数量（名）
+      collateral_sec_mcap: unit=亿元; source=tushare margin_mkt_d; desc=可充抵保证金证券市值（亿元）
+      collateral_cash: unit=亿元; source=tushare margin_mkt_d; desc=担保资金（亿元）
+      collateral_total: unit=亿元; source=tushare margin_mkt_d; desc=担保物总价值（亿元）
+      maintenance_ratio: unit=ratio; caliber=原值小数(非百分值); source=tushare margin_mkt_d; desc=平均维持担保比例（原值，小数）
+  stk_margin_mkt_m:
+    api: margin_mkt_m
+    doc: https://tushare.pro/document/2?doc_id=540
+    columns:
+      month: source=tushare margin_mkt_m; desc=统计月份：YYYYMM
+      tgt_sec_cnt: source=tushare margin_mkt_m; desc=标的证券数量（只）
+      rzmre: unit=亿元; source=tushare margin_mkt_m; desc=融资买入金额（亿元）
+      rq_mre_amt: unit=亿元; source=tushare margin_mkt_m; desc=融券卖出金额（亿元）
+      rzrq_mre_amt: unit=亿元; source=tushare margin_mkt_m; desc=融资融券交易金额（亿元）
+      rzye: unit=亿元; source=tushare margin_mkt_m; desc=融资余额（亿元）
+      rqye: unit=亿元; source=tushare margin_mkt_m; desc=融券余额（亿元）
+      rzrqye: unit=亿元; source=tushare margin_mkt_m; desc=融资融券余额合计（亿元）
+      broker_cnt: source=tushare margin_mkt_m; desc=证券公司家数（家）
+      dept_cnt: source=tushare margin_mkt_m; desc=营业部数量（家）
+      end_acct_cnt: source=tushare margin_mkt_m; desc=期末账户数（户）
+      new_acct_cnt: source=tushare margin_mkt_m; desc=本期新开户数（户）
+      margin_stk_val: unit=亿元; source=tushare margin_mkt_m; desc=可充抵保证金证券市值-股票（亿元）
+      margin_bond_fund: unit=亿元; source=tushare margin_mkt_m; desc=可充抵保证金证券市值-债券基金及其他（亿元）
+      margin_sec_val: unit=亿元; source=tushare margin_mkt_m; desc=可充抵保证金证券市值-小计（亿元）
+      margin_cash: unit=亿元; source=tushare margin_mkt_m; desc=担保资金（亿元）
+      margin_other_val: unit=亿元; source=tushare margin_mkt_m; desc=其他担保物价值（亿元）
+      margin_total_val: unit=亿元; source=tushare margin_mkt_m; desc=担保物合计（亿元）
+      avg_maint_ratio: unit=percent (%); source=tushare margin_mkt_m; desc=全市场平均维持担保比例（%）
+  stk_margin_secs:
+    api: margin_secs
+    doc: https://tushare.pro/document/2?doc_id=326
+    columns:
+      trade_date: source=tushare margin_secs; desc=交易日期
+      ts_code: source=tushare margin_secs; desc=标的代码
+      name: source=tushare margin_secs; desc=标的名称
+      exchange: source=tushare margin_secs; desc=交易所
+  stk_moneyflow_cnt_ths:
+    api: moneyflow_cnt_ths
+    doc: https://tushare.pro/document/2?doc_id=371
+    columns:
+      trade_date: source=tushare moneyflow_cnt_ths; desc=交易日期
+      ts_code: source=tushare moneyflow_cnt_ths; desc=板块代码
+      name: source=tushare moneyflow_cnt_ths; desc=板块名称
+      lead_stock: source=tushare moneyflow_cnt_ths; desc=领涨股票名称
+      close_price: source=tushare moneyflow_cnt_ths; desc=最新价; needs_review=1
+      pct_chg: unit=percent (%); source=tushare moneyflow_cnt_ths; desc=行业涨跌幅
+      industry_index: unit=dimensionless; source=tushare moneyflow_cnt_ths; desc=板块指数点位
+      company_num: unit=stocks; source=tushare moneyflow_cnt_ths; desc=公司数量
+      pct_change_stock: unit=percent (%); source=tushare moneyflow_cnt_ths; desc=领涨股涨跌幅
+      net_buy_amount: unit=亿元; source=tushare moneyflow_cnt_ths; desc=流入资金(亿元)
+      net_sell_amount: unit=亿元; source=tushare moneyflow_cnt_ths; desc=流出资金(亿元)
+      net_amount: unit=亿元; source=tushare moneyflow_cnt_ths; desc=净额(亿元)
+  stk_moneyflow_dc:
+    api: moneyflow_dc
+    doc: https://tushare.pro/document/2?doc_id=349
+    columns:
+      trade_date: source=tushare moneyflow_dc; desc=交易日期
+      ts_code: source=tushare moneyflow_dc; desc=股票代码
+      name: source=tushare moneyflow_dc; desc=股票名称
+      pct_chg: unit=percent (%); source=tushare moneyflow_dc; desc=涨跌幅
+      close: source=tushare moneyflow_dc; desc=最新价; needs_review=1
+      net_amount: unit=万元 (ten-thousand CNY); source=tushare moneyflow_dc; desc=今日主力净流入额（万元）
+      net_amount_rate: unit=percent (%); source=tushare moneyflow_dc; desc=今日主力净流入净占比（%）
+      buy_elg_amount: unit=万元 (ten-thousand CNY); source=tushare moneyflow_dc; desc=今日超大单净流入额（万元）
+      buy_elg_amount_rate: unit=percent (%); source=tushare moneyflow_dc; desc=今日超大单净流入占比（%）
+      buy_lg_amount: unit=万元 (ten-thousand CNY); source=tushare moneyflow_dc; desc=今日大单净流入额（万元）
+      buy_lg_amount_rate: unit=percent (%); source=tushare moneyflow_dc; desc=今日大单净流入占比（%）
+      buy_md_amount: unit=万元 (ten-thousand CNY); source=tushare moneyflow_dc; desc=今日中单净流入额（万元）
+      buy_md_amount_rate: unit=percent (%); source=tushare moneyflow_dc; desc=今日中单净流入占比（%）
+      buy_sm_amount: unit=万元 (ten-thousand CNY); source=tushare moneyflow_dc; desc=今日小单净流入额（万元）
+      buy_sm_amount_rate: unit=percent (%); source=tushare moneyflow_dc; desc=今日小单净流入占比（%）
+  stk_moneyflow_ind_dc:
+    api: moneyflow_ind_dc
+    doc: https://tushare.pro/document/2?doc_id=344
+    columns:
+      trade_date: source=tushare moneyflow_ind_dc; desc=交易日期
+      content_type: source=tushare moneyflow_ind_dc; desc=数据类型
+      ts_code: source=tushare moneyflow_ind_dc; desc=DC板块代码（行业、概念、地域）
+      name: source=tushare moneyflow_ind_dc; desc=板块名称
+      pct_chg: unit=percent (%); source=tushare moneyflow_ind_dc; desc=板块涨跌幅（%）
+      close: unit=dimensionless; source=tushare moneyflow_ind_dc; desc=板块最新指数
+      net_amount: unit=yuan (CNY); caliber=文档口径(元), 与stk_moneyflow_dc(万元)不同; source=tushare moneyflow_ind_dc; desc=今日主力净流入 净额（元）
+      net_amount_rate: unit=percent (%); source=tushare moneyflow_ind_dc; desc=今日主力净流入净占比%
+      buy_elg_amount: unit=yuan (CNY); caliber=文档口径(元), 与stk_moneyflow_dc(万元)不同; source=tushare moneyflow_ind_dc; desc=今日超大单净流入 净额（元）
+      buy_elg_amount_rate: unit=percent (%); source=tushare moneyflow_ind_dc; desc=今日超大单净流入 净占比%
+      buy_lg_amount: unit=yuan (CNY); caliber=文档口径(元), 与stk_moneyflow_dc(万元)不同; source=tushare moneyflow_ind_dc; desc=今日大单净流入 净额（元）
+      buy_lg_amount_rate: unit=percent (%); source=tushare moneyflow_ind_dc; desc=今日大单净流入 净占比%
+      buy_md_amount: unit=yuan (CNY); caliber=文档口径(元), 与stk_moneyflow_dc(万元)不同; source=tushare moneyflow_ind_dc; desc=今日中单净流入 净额（元）
+      buy_md_amount_rate: unit=percent (%); source=tushare moneyflow_ind_dc; desc=今日中单净流入 净占比%
+      buy_sm_amount: unit=yuan (CNY); caliber=文档口径(元), 与stk_moneyflow_dc(万元)不同; source=tushare moneyflow_ind_dc; desc=今日小单净流入 净额（元）
+      buy_sm_amount_rate: unit=percent (%); source=tushare moneyflow_ind_dc; desc=今日小单净流入 净占比%
+      buy_sm_amount_stock: source=tushare moneyflow_ind_dc; desc=今日主力净流入最大股
+      rank: source=tushare moneyflow_ind_dc; desc=序号
+  stk_moneyflow_ind_ths:
+    api: moneyflow_ind_ths
+    doc: https://tushare.pro/document/2?doc_id=343
+    columns:
+      trade_date: source=tushare moneyflow_ind_ths; desc=交易日期
+      ts_code: source=tushare moneyflow_ind_ths; desc=板块代码
+      industry: source=tushare moneyflow_ind_ths; desc=板块名称
+      lead_stock: source=tushare moneyflow_ind_ths; desc=领涨股票名称
+      close: unit=dimensionless; source=tushare moneyflow_ind_ths; desc=收盘指数
+      pct_chg: unit=percent (%); source=tushare moneyflow_ind_ths; desc=指数涨跌幅
+      company_num: unit=stocks; source=tushare moneyflow_ind_ths; desc=公司数量
+      pct_change_stock: unit=percent (%); source=tushare moneyflow_ind_ths; desc=领涨股涨跌幅
+      close_price: source=tushare moneyflow_ind_ths; desc=领涨股最新价; needs_review=1
+      net_buy_amount: unit=亿元; source=tushare moneyflow_ind_ths; desc=流入资金(亿元)
+      net_sell_amount: unit=亿元; source=tushare moneyflow_ind_ths; desc=流出资金(亿元)
+      net_amount: unit=亿元; source=tushare moneyflow_ind_ths; desc=净额(亿元)
+  stk_monthly:
+    api: monthly
+    doc: https://tushare.pro/document/2?doc_id=145
+    columns:
+      ts_code: source=tushare monthly; desc=股票代码
+      trade_date: source=tushare monthly; desc=交易日期
+      close: source=tushare monthly; desc=月收盘价; needs_review=1
+      open: source=tushare monthly; desc=月开盘价; needs_review=1
+      high: source=tushare monthly; desc=月最高价; needs_review=1
+      low: source=tushare monthly; desc=月最低价; needs_review=1
+      pre_close: source=tushare monthly; desc=上月收盘价; needs_review=1
+      change: source=tushare monthly; desc=月涨跌额; needs_review=1
+      pct_chg: unit=ratio; caliber=原始小数(×100得%), 2026-12-16 API实测; source=tushare monthly; desc=月涨跌幅(未复权)
+      vol: source=tushare monthly; desc=月成交量; needs_review=1
+      amount: source=tushare monthly; desc=月成交额; needs_review=1
+  stk_nineturn:
+    api: stk_nineturn
+    doc: https://tushare.pro/document/2?doc_id=364
+    columns:
+      ts_code: source=tushare stk_nineturn; desc=股票代码
+      trade_date: source=tushare stk_nineturn; desc=交易日期
+      freq: source=tushare stk_nineturn; desc=频率(日daily)
+      open: source=tushare stk_nineturn; desc=开盘价; needs_review=1
+      high: source=tushare stk_nineturn; desc=最高价; needs_review=1
+      low: source=tushare stk_nineturn; desc=最低价; needs_review=1
+      close: source=tushare stk_nineturn; desc=收盘价; needs_review=1
+      vol: source=tushare stk_nineturn; desc=成交量; needs_review=1
+      amount: source=tushare stk_nineturn; desc=成交额; needs_review=1
+      up_count: source=tushare stk_nineturn; desc=上九转计数
+      down_count: source=tushare stk_nineturn; desc=下九转计数
+      nine_up_turn: source=tushare stk_nineturn; desc=是否上九转)+9表示上九转
+      nine_down_turn: source=tushare stk_nineturn; desc=是否下九转-9表示下九转
+  stk_seasoned:
+    api: stk_seasoned
+    doc: https://tushare.pro/document/2?doc_id=494
+    columns:
+      ts_code: source=tushare stk_seasoned; desc=股票代码
+      ann_date: source=tushare stk_seasoned; desc=公告日期
+      first_ann_date: source=tushare stk_seasoned; desc=首次发布公告日期
+      proj_info_source: source=tushare stk_seasoned; desc=信息来源
+      board_approval_dt: source=tushare stk_seasoned; desc=董事会审议通过并公告日期
+      sh_approval_dt: source=tushare stk_seasoned; desc=股东大会决议公告日期
+      sasac_approval_dt: source=tushare stk_seasoned; desc=国资委通过公告日
+      csrc_approval_dt: source=tushare stk_seasoned; desc=证监会批准公告日
+      fo_type: source=tushare stk_seasoned; desc=增发类别:公开,非公开
+      fo_stock_type: source=tushare stk_seasoned; desc=增发A股类型
+      cur_stage: source=tushare stk_seasoned; desc=进程:意向,董事会预案,监管审批,实施,终止
+      valid_st_dt: source=tushare stk_seasoned; desc=预案有效期起始日期
+      valid_end_dt: source=tushare stk_seasoned; desc=预案有效期截止日期
+      plan_chg_type: source=tushare stk_seasoned; desc=方案变动类型 方案调整 增发变更 推迟 终止
+      plan_chg_ann_dt: source=tushare stk_seasoned; desc=方案变动公告日期
+      pricing_method: source=tushare stk_seasoned; desc=定价方式 估值定价 协商定价 市价参考 询价方式投 限价约束
+      pricing_base_dt: source=tushare stk_seasoned; desc=定价基准日
+      price_basis: source=tushare stk_seasoned; desc=价格制定依据
+      fo_vol_high: unit=shares; source=tushare stk_seasoned; desc=预计发行量上限（股）
+      fo_vol_low: unit=shares; source=tushare stk_seasoned; desc=预计发行量下限（股）
+      fo_price_high: unit=yuan (CNY); source=tushare stk_seasoned; desc=预计发行价上限（元）
+      fo_price_low: unit=yuan (CNY); source=tushare stk_seasoned; desc=预计发行价下限（元）
+      fo_price_ratio: unit=percent (%); source=tushare stk_seasoned; desc=预计价格相对基准价格比例（%）
+      fo_raise_total: unit=yuan (CNY); source=tushare stk_seasoned; desc=预计募集资金总额（元）
+      fo_purpose: source=tushare stk_seasoned; desc=增发目的
+      fo_investor: source=tushare stk_seasoned; desc=预计发行对象
+      sub_method: source=tushare stk_seasoned; desc=认购方式 纯现金 资产类 其他
+      fo_price_act: unit=yuan (CNY); source=tushare stk_seasoned; desc=发行价（元）
+      fo_vol_act: unit=shares; source=tushare stk_seasoned; desc=发行量（股）
+      fo_raise_total_act: unit=yuan (CNY); source=tushare stk_seasoned; desc=募集资金总额（元）
+      fo_raise_net_act: unit=yuan (CNY); source=tushare stk_seasoned; desc=募集资金净额（元）
+      fo_exp_total: unit=yuan (CNY); source=tushare stk_seasoned; desc=发行费用总额（元）
+      uw_fee: unit=yuan (CNY); source=tushare stk_seasoned; desc=承销保荐费（元）
+      fo_exp_audit: unit=yuan (CNY); source=tushare stk_seasoned; desc=审计费（元）
+      fo_exp_legal: unit=yuan (CNY); source=tushare stk_seasoned; desc=律师费（元）
+      fo_exp_inst: unit=yuan (CNY); source=tushare stk_seasoned; desc=中介机构费（元）
+      fo_exp_pub: unit=yuan (CNY); source=tushare stk_seasoned; desc=上网发行费（元）
+      fo_exp_reg: unit=yuan (CNY); source=tushare stk_seasoned; desc=股票登记费（元）
+      fo_exp_other: unit=yuan (CNY); source=tushare stk_seasoned; desc=其他费用（元）
+      fo_exp_per_share: unit=yuan (CNY); source=tushare stk_seasoned; desc=每股发行费（元）
+      issue_obj_type: source=tushare stk_seasoned; desc=发行对象类型 全体投资者 大股东及大股东关联方 机构投资者 自然人
+      pe_issue: unit=ratio; source=tushare stk_seasoned; desc=增发市盈率（按增发前总股本）
+      pub_plac_qty: unit=shares; source=tushare stk_seasoned; desc=网上发行股数(股）
+      onl_pch_vol: unit=shares; source=tushare stk_seasoned; desc=网上发行有效申购数量（股）
+      onl_pch_num: source=tushare stk_seasoned; desc=网上发行有效申购户数（户）
+      onl_pch_excess: unit=times; source=tushare stk_seasoned; desc=网上发行超额认购倍数
+      onl_winning_rate: unit=percent (%); source=tushare stk_seasoned; desc=网上发行中签率（%）
+      inst_plac_qty: unit=shares; source=tushare stk_seasoned; desc=专业机构配售股数（股）
+      inst_sub_eff_total: unit=shares; source=tushare stk_seasoned; desc=专业机构有效申购总量（股）
+      inst_sub_eff_cnt: source=tushare stk_seasoned; desc=专业机构有效申购户数（户）
+      inst_oversub_times: unit=times; source=tushare stk_seasoned; desc=专业机构超额认购倍数（倍）
+      a_inv_plac_qty: unit=shares; source=tushare stk_seasoned; desc=A类投资者配售股数（股）
+      b_inv_plac_qty: unit=shares; source=tushare stk_seasoned; desc=B类投资者配售股数（股）
+      old_sh_pre_plac_qty: unit=shares; source=tushare stk_seasoned; desc=老股东优先配售股数（股）
+      old_sh_pre_plac_ratio: unit=percent (%); source=tushare stk_seasoned; desc=老股东优先配售比例 %
+      clw_between_inst_pub: unit=shares; source=tushare stk_seasoned; desc=网上网下回拨股数(股)
+      prospectus_pub_dt: source=tushare stk_seasoned; desc=募集说明书对外披露日期
+      offer_intent_pub_dt: source=tushare stk_seasoned; desc=发行意向文件披露日期
+      apply_date: source=tushare stk_seasoned; desc=申购日
+      old_sh_pre_plac_dt: source=tushare stk_seasoned; desc=老股东优先配售日期
+      onl_issue_date: source=tushare stk_seasoned; desc=网上发行日期
+      uw_start_dt: source=tushare stk_seasoned; desc=承销期起始日
+      uw_end_dt: source=tushare stk_seasoned; desc=承销期截止日
+      uw_mode: source=tushare stk_seasoned; desc=承销方式 券商包销 非包销代销 上市公司自销
+      new_share_list_dt: source=tushare stk_seasoned; desc=新增股份上市日期
+      list_circ_qty: unit=shares; source=tushare stk_seasoned; desc=本次上市流通股数（股）
+      right_reg_dt: source=tushare stk_seasoned; desc=股权登记日
+      ex_right_dt: source=tushare stk_seasoned; desc=除权日
+      update_flag: source=tushare stk_seasoned; desc=更新标识 默认为0 有更新时为1
+  stk_shock:
+    api: stk_shock
+    doc: https://tushare.pro/document/2?doc_id=451
+    columns:
+      ts_code: source=tushare stk_shock; desc=股票代码
+      trade_date: source=tushare stk_shock; desc=公告日期
+      name: source=tushare stk_shock; desc=股票名称
+      trade_market: source=tushare stk_shock; desc=交易所
+      reason: source=tushare stk_shock; desc=异常说明
+      period: source=tushare stk_shock; desc=异常期间
+  stk_weekly:
+    api: weekly
+    doc: https://tushare.pro/document/2?doc_id=144
+    columns:
+      ts_code: source=tushare weekly; desc=股票代码
+      trade_date: source=tushare weekly; desc=交易日期
+      close: source=tushare weekly; desc=周收盘价; needs_review=1
+      open: source=tushare weekly; desc=周开盘价; needs_review=1
+      high: source=tushare weekly; desc=周最高价; needs_review=1
+      low: source=tushare weekly; desc=周最低价; needs_review=1
+      pre_close: source=tushare weekly; desc=上一周收盘价; needs_review=1
+      change: source=tushare weekly; desc=周涨跌额; needs_review=1
+      pct_chg: unit=ratio; caliber=原始小数(×100得%), 复权请用通用行情接口, 2026-12-16 API实测; source=tushare weekly; desc=周涨跌幅(未复权)
+      vol: source=tushare weekly; desc=周成交量; needs_review=1
+      amount: source=tushare weekly; desc=周成交额; needs_review=1

@@ -8,18 +8,23 @@
 | 资产类别 | `stock` |
 | 粒度 | 标的-报告期 |
 | 主键 | `ts_code`, `end_date` |
-| 日期列 | `end_date`（Date） |
-| 数据水位 | 2026-10-29（落后 0 自然日） |
+| 日期列 | `ann_date`（Date） |
+| 数据水位 | 2026-11-02（落后 44 自然日） |
 | 新鲜度 SLA | 120 天 |
 | 权威行情表 | 否 |
 | 可估值 | 否 |
 | 状态 | ok |
-| 行数 | 286,225 |
+| 行数 | 288,195 |
 | 列数 | 94 |
+
+## 注意事项
+
+- 报告期维度；ann_date 是披露日，end_date 是报告期末，别混用
+- 列注释未登记，金额单位按 Tushare 财报口径（元）
 
 ## 相关表
 
-[`fin_balance`](fin_balance.md), [`fin_indicator`](fin_indicator.md)
+[`fin_balance`](fin_balance.md), [`fin_cashflow`](fin_cashflow.md), [`fin_indicator`](fin_indicator.md)
 
 ## 列清单（94 列，有注释 0 列）
 

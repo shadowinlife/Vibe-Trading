@@ -4,27 +4,27 @@
 
 | 项 | 值 |
 |---|---|
-| 领域 | `quote` |
+| 领域 | `index` |
 | 资产类别 | `board` |
 | 粒度 | 标的-交易日 |
 | 主键 | `ts_code`, `trade_date` |
 | 日期列 | `trade_date`（Date） |
-| 数据水位 | 2026-10-28（落后 1 自然日） |
+| 数据水位 | 2026-12-16（落后 0 自然日） |
 | 新鲜度 SLA | 1 天 |
 | 权威行情表 | 否 |
 | 可估值 | 否 |
 | 状态 | ok |
-| 行数 | 1,728,301 |
+| 行数 | 1,765,992 |
 | 列数 | 13 |
 
 ## 注意事项
 
 - 只含 BK* 板块代码，不含 000300.SH 等标准指数；标准指数查 idx_factor_pro
-- 涨跌幅列名是 pct_change
+- 涨跌幅列名已改为 pct_chg（旧 pct_change 废弃）
 
 ## 相关表
 
-[`idx_quote_dc`](idx_quote_dc.md)
+[`idx_quote_dc`](idx_quote_dc.md), [`idx_dc_concept`](idx_dc_concept.md)
 
 ## 列清单（13 列，有注释 0 列）
 
@@ -37,7 +37,7 @@
 | 5 | `high` | `Float64` | — |
 | 6 | `low` | `Float64` | — |
 | 7 | `change` | `Float64` | — |
-| 8 | `pct_change` | `Float64` | — |
+| 8 | `pct_chg` | `Float64` | — |
 | 9 | `vol` | `Float64` | — |
 | 10 | `amount` | `Float64` | — |
 | 11 | `swing` | `Float64` | — |

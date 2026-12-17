@@ -1,0 +1,45 @@
+CREATE TABLE ashare.idx_tdx_daily
+(
+    `ts_code` String,
+    `trade_date` Date,
+    `close` Float64,
+    `open` Nullable(Float64),
+    `high` Nullable(Float64),
+    `low` Nullable(Float64),
+    `pre_close` Float64,
+    `change` Nullable(Float64),
+    `pct_chg` Nullable(Float64),
+    `vol` Float64,
+    `amount` Float64,
+    `rise` String,
+    `vol_ratio` Float64,
+    `turnover_rate` Nullable(Float64),
+    `swing` Float64,
+    `up_num` Nullable(Float64),
+    `down_num` Nullable(Float64),
+    `limit_up_num` Int64,
+    `limit_down_num` Int64,
+    `lu_days` Int64,
+    `3day` Float64,
+    `5day` Float64,
+    `10day` Float64,
+    `20day` Float64,
+    `60day` Float64,
+    `mtd` Float64,
+    `ytd` Float64,
+    `1year` Float64,
+    `pe` String,
+    `pb` String,
+    `float_mv` Nullable(Float64),
+    `ab_total_mv` Nullable(Float64),
+    `float_share` Nullable(Float64),
+    `total_share` Nullable(Float64),
+    `bm_buy_net` Nullable(Float64),
+    `bm_buy_ratio` Nullable(Float64),
+    `bm_net` Nullable(Float64),
+    `bm_ratio` Nullable(Float64)
+)
+ENGINE = MergeTree
+PARTITION BY toYYYYMM(`trade_date`)
+ORDER BY (ts_code,trade_date)
+SETTINGS index_granularity = 8192

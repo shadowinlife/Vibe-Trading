@@ -4,26 +4,26 @@
 
 | 项 | 值 |
 |---|---|
-| 领域 | `event` |
+| 领域 | `holder` |
 | 资产类别 | `stock` |
 | 粒度 | 标的-除权除息日 |
 | 主键 | `ts_code`, `end_date` |
 | 日期列 | `end_date`（String） ⚠ String，过滤需 `toDate()` |
-| 数据水位 | 2026-10-22（落后 7 自然日） |
+| 数据水位 | 2026-12-05（落后 11 自然日） |
 | 新鲜度 SLA | 30 天 |
 | 权威行情表 | 否 |
 | 可估值 | 否 |
 | 状态 | ok |
-| 行数 | 118,626 |
+| 行数 | 118,938 |
 | 列数 | 14 |
 
 ## 注意事项
 
-- end_date 为 String（YYYYMMDD）
+- end_date 为 String（YYYYMMDD）；列注释未登记
 
 ## 相关表
 
-[`stk_factor_pro`](stk_factor_pro.md)
+[`stk_factor_pro`](stk_factor_pro.md), [`stk_adj_factor`](stk_adj_factor.md)
 
 ## 列清单（14 列，有注释 0 列）
 

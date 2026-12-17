@@ -4,22 +4,22 @@
 
 | 项 | 值 |
 |---|---|
-| 领域 | `quote` |
+| 领域 | `index` |
 | 资产类别 | `board` |
 | 粒度 | 标的-交易日 |
 | 主键 | `ts_code`, `trade_date` |
 | 日期列 | `trade_date`（Date） |
-| 数据水位 | 2026-10-28（落后 1 自然日） |
+| 数据水位 | 2026-12-16（落后 0 自然日） |
 | 新鲜度 SLA | 1 天 |
 | 权威行情表 | 否 |
 | 可估值 | 否 |
 | 状态 | ok |
-| 行数 | 314,042 |
+| 行数 | 351,809 |
 | 列数 | 13 |
 
 ## 注意事项
 
-- 只含 BK* 板块代码；涨跌幅列名是 pct_change
+- 只含 BK* 板块代码；涨跌幅列名已改为 pct_chg（旧 pct_change 废弃）
 
 ## 相关表
 
@@ -34,7 +34,7 @@
 | 3 | `name` | `String` | — |
 | 4 | `leading` | `String` | — |
 | 5 | `leading_code` | `String` | — |
-| 6 | `pct_change` | `Float64` | — |
+| 6 | `pct_chg` | `Float64` | — |
 | 7 | `leading_pct` | `Float64` | — |
 | 8 | `total_mv` | `Float64` | — |
 | 9 | `turnover_rate` | `Float64` | — |

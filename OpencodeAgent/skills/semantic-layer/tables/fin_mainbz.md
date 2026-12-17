@@ -9,17 +9,17 @@
 | 粒度 | 标的-报告期-业务 |
 | 主键 | `ts_code`, `end_date`, `bz_item` |
 | 日期列 | `end_date`（String） ⚠ String，过滤需 `toDate()` |
-| 数据水位 | 2025-12-31（落后 302 自然日） |
+| 数据水位 | 2026-06-30（落后 169 自然日） |
 | 新鲜度 SLA | 365 天 |
 | 权威行情表 | 否 |
 | 可估值 | 否 |
 | 状态 | ok |
-| 行数 | 1,492,850 |
+| 行数 | 822,775 |
 | 列数 | 9 |
 
 ## 注意事项
 
-- end_date 为 String（YYYYMMDD）；149 万行，按 ts_code 过滤
+- end_date 为 String（YYYYMMDD）；82 万行，按 ts_code 过滤；列注释未登记
 
 ## 相关表
 

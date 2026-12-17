@@ -1,20 +1,20 @@
 # stk_moneyflow
 
-个股大中小单资金净流向（主力/超大单/大单/中单/小单）
+个股大中小单资金净流向（主力/超大单/大单/中单/小单，东财口径）
 
 | 项 | 值 |
 |---|---|
-| 领域 | `flow` |
+| 领域 | `moneyflow` |
 | 资产类别 | `stock` |
 | 粒度 | 标的-交易日 |
 | 主键 | `ts_code`, `trade_date` |
 | 日期列 | `trade_date`（Date） |
-| 数据水位 | 2026-10-28（落后 1 自然日） |
+| 数据水位 | 2026-12-16（落后 0 自然日） |
 | 新鲜度 SLA | 1 天 |
 | 权威行情表 | 否 |
 | 可估值 | 否 |
 | 状态 | ok |
-| 行数 | 14,760,896 |
+| 行数 | 14,955,853 |
 | 列数 | 20 |
 
 ## 单位
@@ -23,10 +23,15 @@
 |---|---|
 | `buy_elg_amount` | 万元 |
 | `net_mf_amount` | 万元 |
+| `buy_lg_amount` | 万元 |
+
+## 注意事项
+
+- 所有金额列万元（×10000→元），*_vol 手；与板块资金流单位不同，见 R9
 
 ## 相关表
 
-[`stk_moneyflow_ths`](stk_moneyflow_ths.md), [`stk_factor_pro`](stk_factor_pro.md)
+[`stk_moneyflow_ths`](stk_moneyflow_ths.md), [`stk_moneyflow_dc`](stk_moneyflow_dc.md), [`stk_factor_pro`](stk_factor_pro.md)
 
 ## 列清单（20 列，有注释 20 列）
 
