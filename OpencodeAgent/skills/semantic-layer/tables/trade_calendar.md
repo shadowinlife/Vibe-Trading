@@ -19,6 +19,7 @@
 
 ## 注意事项
 
+- cal_date/pretrade_date 为 YYYYMMDD 字符串
 - 不要用 max(trade_date) FROM 某行情表 推断今天是否该有数据；用本表 is_open=1
 
 ## 示例

@@ -4,20 +4,20 @@ description: mymain 的 A 股数据底座：ClickHouse 首选数据源 + 语义�
 type: delta
 status: active
 created: 2026-07-28
-updated: 2026-11-09
+updated: 2026-12-16
 tags: [clickhouse, data-source, semantic-layer, a-share]
 related: [../branch/MYMAIN_DIVERGENCE.md]
 ---
 
 # F5 ClickHouse A 股数据源与语义层
 
-> 一句话定位：个人部署的 A 股数据主力——T-1 历史走本地 ClickHouse（199 列宽表），当日 OHLCV 走网络源联邦，语义层把单位/口径/注释下沉到数据库与仓库；个人部署独有，不回流上游。
+> 一句话定位：个人部署的 A 股数据主力——T-1 历史走本地 ClickHouse（`stk_factor_pro` 261 列宽表），当日 OHLCV 走网络源联邦，语义层把单位/口径/注释下沉到数据库与仓库；个人部署独有，不回流上游。
 
 ## 能力
 
 - CH HTTP connector + OHLCV loader（实现 DataLoaderProtocol）；A 股检测与回退链以 clickhouse 为链首，断 CH 静默回退 tencent/eastmoney 网络链（mootdx 已随上游 #1729 于 2026-10 退出默认链；gildata 于 2026-11-09 对齐随上游 opt-in 化退出默认链，**七源排列**）
 - 基本面 Provider（回退 Tushare）+ 资金流/龙虎榜/融资融券/北向四只 flow 工具 CH 优先回退
-- 语义层 Phase 0：`schema/clickhouse/` 57 表（55 业务 + 2 运维）DDL 快照 + 9 表 444 列 COMMENT + CI 门禁（生产库 COMMENT 444/444 已应用）
+- 语义层 Phase 0：`schema/clickhouse/` 139 表（135 业务 + 4 运维）DDL 快照 + `comments.yaml` 1380 列 COMMENT（覆盖 2401 列的 58%）+ CI 门禁；库快照 2026-12-16，约 4.905 亿行
 - 语义层 Phase 1：显式 199 列消除 `SELECT *`、`_provenance` 单位元数据、`get_valuation` 工具、`clickhouse_units.py` 单位 registry（移除 ×10⁴ 与北向 ×100 硬编码）
 - 语义层 Phase 2：`ch_list_tables` / `ch_describe_table` / `ch_query` 受约束灵活性通道（llm_role SELECT-only，sqlglot AST 守卫，绝不回退 default 用户）
 
@@ -29,7 +29,7 @@ related: [../branch/MYMAIN_DIVERGENCE.md]
 | `agent/src/tools/clickhouse_fallbacks.py` / `clickhouse_query_tool.py` / `clickhouse_explore_tools.py` / `valuation_tool.py` | 工具层 |
 | `schema/clickhouse/`、`tools/ci_clickhouse_comments_gate.py` | DDL 快照、comments.yaml、CI 门禁 |
 | `schema/clickhouse/catalog/`、`schema/clickhouse/metadata.json` | 表级语义契约（领域/粒度/主键/单位/坑/示例）+ 库结构快照，语义层唯一真相源 |
-| `OpencodeAgent/skills/semantic-layer/`、`tools/gen_semantic_layer.py`、`tools/ci_semantic_layer_gate.py` | agent 侧语义目录（57 表一表一档 + RULES 判定规则）、生成器与一致性门禁 |
+| `OpencodeAgent/skills/semantic-layer/`、`tools/gen_semantic_layer.py`、`tools/ci_semantic_layer_gate.py` | agent 侧语义目录（139 表一表一档 / 14 域 + RULES 判定规则）、生成器与一致性门禁 |
 | `CLICKHOUSE_*`（DataConfig） | 主通道连接配置（远端接入参数见 DIVERGENCE §3.3） |
 | `CLICKHOUSE_LLM_USER` / `CLICKHOUSE_LLM_PASSWORD` | 灵活性通道专用只读凭据 |
 
@@ -42,8 +42,9 @@ related: [../branch/MYMAIN_DIVERGENCE.md]
 - 2026-08-21 对齐后修正 `test_detect_source` / `test_chains_ordered_by_ip_ban_risk` 两处 pin 为本地 clickhouse-first 口径，加 divergence 注释防 rebase 误回退。
 - 2026-08-28 rebase：上游 `MARKET_DATA_ORDER_*` 覆盖机制与 F5 互补（override 校验基于本地默认链快照，A 股 clickhouse-first 自动成为被重排基准）。
 - 2026-10-10 merge+carve 对齐（基线 `b1f6ce71`）：**北向单位契约修正**——本地 P1.4「万元」判定被上游 #1484 推翻（HKEX 官方统计逐位交叉验证 tushare 原生单位=百万元；P1.4 把 2024-08-19 换手时代值 375048.34 误读为净额数量级 37.5 亿，实为 3750 亿成交额）。修正面：`clickhouse_units.py`（`NORTHBOUND_RAW_MILLION`=10⁶ 断言 + `northbound_raw_to_million_factor()`）、`clickhouse_fallbacks.py`（`fetch_northbound_flow_ch` 输出对齐上游信封：unit=CNY million + note + 2024-08-19 边界 turnover_* 字段，boundary/note 自 tushare_fallbacks 导入防漂移）、comments.yaml `stk_moneyflow_hsgt` 六列标注、三个测试文件（含双时代覆盖）。同轮：A 股链随上游 mootdx 退役收敛为八源排列（三处测试 fixture 同步），northbound_tool 上游 dead-feed 短路（#1481）与本地 CH-first 块共存。
-- 2026-10-29 取数链路核验与修复（详见 `.omo/plans/clickhouse-data-repair.md`）：实测确认 ① 21/55 张业务表不在同步注册表内、所有停更表都是孤儿表、`check_freshness` 因只遍历注册表而全绿；② loader 只查 `stk_factor_pro`，ETF/指数必然 0 行并静默降级到 tencent；③ `idx_factor_pro` 已含 000300/000688 的 OHLCV（4103 个代码），指数缺的不是行情而是估值（`idx_dailybasic` 仅 12 个代码且停在 2025-07-04）；④ 北向 2024-08-19 后六列为成交额而非净流入；⑤ `pct_chg`/`pct_change` 跨源漂移、COMMENT 覆盖 444/1351。落地：loader 按资产类别路由（stock→`stk_factor_pro`、ETF→`fund_daily`、index→`idx_factor_pro`，`fund_daily.trade_date` 走 `toDate()`）、provenance 记录实际服务表、`clickhouse=raw` 口径、修掉联邦分支 `resolve_loader` 自解析递归；新增 57 表语义目录（INDEX + 一表一档 + RULES R1-R8）与 CI 门禁。验证：loader/market_data **92 passed / 3 skipped**，语义层门禁 6 passed。
+- 2026-10-29 取数链路核验与修复（详见 `.omo/plans/clickhouse-data-repair.md`）：实测确认 ① 21/55 张业务表不在同步注册表内、所有停更表都是孤儿表、`check_freshness` 因只遍历注册表而全绿；② loader 只查 `stk_factor_pro`，ETF/指数必然 0 行并静默降级到 tencent；③ `idx_factor_pro` 已含 000300/000688 的 OHLCV（4103 个代码），指数缺的不是行情而是估值（`idx_dailybasic` 仅 12 个代码且停在 2025-07-04）；④ 北向 2024-08-19 后六列为成交额而非净流入；⑤ `pct_chg`/`pct_change` 跨源漂移、COMMENT 覆盖仅约三分之一（2026-12-16 现状 1380/2401）。落地：loader 按资产类别路由（stock→`stk_factor_pro`、ETF→`fund_daily`、index→`idx_factor_pro`，`fund_daily.trade_date` 走 `toDate()`）、provenance 记录实际服务表、`clickhouse=raw` 口径、修掉联邦分支 `resolve_loader` 自解析递归；新增语义目录（INDEX + 一表一档 + RULES R1-R8）与 CI 门禁。验证：loader/market_data **92 passed / 3 skipped**，语义层门禁 6 passed。
 - 2026-10-30 生产降级双 bug 修复：① `ClickHouseConnector.health_check()` 匿名 `SELECT 1` 对密码保护实例返回 403 → `is_available()=False`，A 股链跳过 `clickhouse` 落 `tencent`；改为与 `query()` 共用 `_auth_params()`。② 生产 `fund_daily.trade_date` 已由 String(YYYYMMDD) 漂移为 Date，`_normalize_ch_frame` 硬编码 `%Y%m%d` 解析 ISO 串抛错；改 `format="ISO8601"`（同时接受 Date 与 YYYYMMDD，含混合列）。③ `_provenance` 在 `fallback_used` 时带 `fallback_reason`（如 `clickhouse:source_unavailable`）。文档：`OpencodeAgent/AGENTS.md` 语义层路径改 `.opencode/skills/...`；RULES R7 增加「日期列类型以 `ch_describe_table` 为准」；`schema/clickhouse/README.md` 记录 `schema_drift_log` 不检测类型变更 + cron `--check` 门禁。验证：CH 套件 **166 passed / 11 skipped**。
+- 2026-12-16 语义层 57→139 扩表：14 域（market / moneyflow / margin / board / sector / index / finance / holder / fund / cb / macro / basic / cross / ops）、2401 列、有注释 1380、约 4.905 亿行；5 表列名 `pct_change`→`pct_chg`（`idx_daily_dc` / `idx_factor_pro` / `idx_quote_dc` / `stk_moneyflow_ths` / `stk_top_list`）；`stk_nineturn.trade_date` 改 Date + 月分区（pk 含 `freq`）；`idx_weight` 改 `index_code` 驱动，股票指数权重仅月末发布；`fin_disclosure_date` 按季度批量发布（SLA 90 天）、`macro_slb_len` 上游停更于 2025-07-25；`metadata.json` 新增仓库内导出器 `tools/clickhouse_export_metadata.py`。
 
 ## 验证
 

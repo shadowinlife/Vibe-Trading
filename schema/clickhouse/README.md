@@ -18,7 +18,9 @@ query time.
 
 Deployment facts (no credentials are stored in this repository):
 
-- ClickHouse 24.8.14.39, database `ashare`, 56 MergeTree tables (~1279 columns).
+- ClickHouse 24.8.14.39, database `ashare`, 139 MergeTree tables
+  (2401 columns, 1380 with column comments, ~490.5M rows; snapshot
+  2026-12-16).
 - Public/ECS host `47.98.53.40`; VPC address `172.24.165.51:8123` (the
   default used by `agent/src/clickhouse_connector.py` via `CLICKHOUSE_HOST`
   / `CLICKHOUSE_PORT`).
@@ -110,9 +112,26 @@ python tools/ci_semantic_layer_gate.py      # table/column/link consistency gate
 ```
 
 `metadata.json` (types, comments, row counts, watermarks) must be refreshed
-from the live database before `gen_semantic_layer.py` — the repo has no
-committed exporter for it yet; produce it from `system.tables` /
-`system.columns` plus each catalog entry's `date_column`.
+from the live database before `gen_semantic_layer.py`. It has a committed
+exporter, `tools/clickhouse_export_metadata.py`, which reads ClickHouse over
+HTTP (credentials from the environment or `--env`), merges the
+`comments.yaml` unit/caliber contract over the live column comments, and
+writes `metadata.json`:
+
+```bash
+python tools/clickhouse_export_metadata.py \
+    --date-columns <table_to_date_column.json> \
+    --comments schema/clickhouse/comments.yaml \
+    --out schema/clickhouse/metadata.json --asof <YYYY-MM-DD>
+```
+
+Pass `--comments` explicitly: without it the exporter emits an empty comment
+set, and the generated docs lose every unit/caliber annotation.
+
+The DDL snapshots themselves come from `tools/clickhouse_export_ddl.py`
+above; the two exporters split the work: DDL from `SHOW CREATE TABLE`,
+runtime facts (`total_rows`, watermarks, per-table column comments) from
+`system.tables` / `system.columns`.
 
 Consumer-side tolerance: `agent/backtest/loaders/clickhouse.py` parses
 `trade_date` with `format="ISO8601"`, which accepts both the `Date` form
@@ -128,7 +147,7 @@ tools implementing the official Catalog → Inspect → Execute discovery patter
 
 | Tool | Tier | What it does |
 |---|---|---|
-| `ch_list_tables` | L2 catalog | Lists the 56 ashare tables with their table-level COMMENT (empty where not documented yet). |
+| `ch_list_tables` | L2 catalog | Lists the 139 ashare tables with their table-level COMMENT (empty where not documented yet). |
 | `ch_describe_table` | L2 inspect | One table's columns/types/COMMENTs, engine, partition/sorting keys and 2–3 sample rows. |
 | `ch_query` | L3 execute | Constrained read-only SELECTs, guarded and audited. |
 

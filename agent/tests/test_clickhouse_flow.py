@@ -219,6 +219,38 @@ class TestOfflineComponentSources:
             ],
         }
 
+    def test_dragon_tiger_reads_renamed_pct_chg_column(self):
+        """stk_top_list spells the percent column pct_chg (139-table rename).
+
+        The pre-rename ``pct_change`` read returned None for every row; this
+        pins the renamed column at the adapter boundary.
+        """
+        frame = pd.DataFrame(
+            [
+                {
+                    "trade_date": "2024-01-02",
+                    "ts_code": "600519.SH",
+                    "name": "贵州茅台",
+                    "close": 1700.0,
+                    "pct_chg": 5.2,
+                    "net_amount": 1.0,
+                    "l_buy": 2.0,
+                    "l_sell": 1.0,
+                    "amount": 3.0,
+                    "reason": "日涨幅偏离值达7%",
+                }
+            ]
+        )
+        connector = SimpleNamespace(get_top_list=lambda *_, **__: frame)
+        with patch(
+            "src.tools.clickhouse_fallbacks.ClickHouseConnector",
+            return_value=connector,
+        ):
+            result = fetch_dragon_tiger_ch("2024-01-02", None)
+
+        assert result["source"] == "clickhouse"
+        assert result["appearances"][0]["change_pct"] == 5.2
+
     def test_direct_northbound_payload_is_clickhouse_labelled(self):
         frame = pd.DataFrame(
             [{"trade_date": "20240816", "hgt": 1.0, "sgt": 2.0, "north_money": 3.0}]

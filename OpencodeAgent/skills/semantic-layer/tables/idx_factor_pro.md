@@ -1,31 +1,31 @@
 # idx_factor_pro
 
-指数日行情 + 80+ 技术指标（含 000300.SH / 000688.SH 等 4103 个指数代码）
+指数日行情 + 80+ 技术指标（89 列，含 000300.SH / 000688.SH 等指数代码）
 
 | 项 | 值 |
 |---|---|
-| 领域 | `factor` |
+| 领域 | `index` |
 | 资产类别 | `index` |
 | 粒度 | 标的-交易日 |
 | 主键 | `ts_code`, `trade_date` |
 | 日期列 | `trade_date`（Date） |
-| 数据水位 | 2026-10-28（落后 1 自然日） |
+| 数据水位 | 2026-12-16（落后 0 自然日） |
 | 新鲜度 SLA | 1 天 |
 | 权威行情表 | 是 |
 | 可估值 | 否 |
 | 状态 | ok |
-| 行数 | 10,485,706 |
+| 行数 | 10,537,122 |
 | 列数 | 89 |
 
 ## 注意事项
 
 - 只含价格与技术因子，没有任何 pe/pb 列；指数估值查 idx_dailybasic
-- 涨跌幅列名是 pct_change
+- 涨跌幅列名已改为 pct_chg（旧 pct_change 废弃）
 
 ## 示例
 
 ```sql
-SELECT trade_date, close, pct_change FROM idx_factor_pro WHERE ts_code='000688.SH' ORDER BY trade_date DESC LIMIT 20
+SELECT trade_date, close, pct_chg FROM idx_factor_pro WHERE ts_code='000688.SH' ORDER BY trade_date DESC LIMIT 20
 ```
 
 
@@ -45,7 +45,7 @@ SELECT trade_date, close, pct_change FROM idx_factor_pro WHERE ts_code='000688.S
 | 6 | `close` | `Float64` | — |
 | 7 | `pre_close` | `Float64` | — |
 | 8 | `change` | `Float64` | — |
-| 9 | `pct_change` | `Float64` | — |
+| 9 | `pct_chg` | `Float64` | — |
 | 10 | `vol` | `Float64` | — |
 | 11 | `amount` | `Float64` | — |
 | 12 | `asi_bfq` | `Float64` | — |

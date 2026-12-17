@@ -10,7 +10,9 @@ running ClickHouse server.
 from __future__ import annotations
 
 import datetime as dt
+import json
 import logging
+from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
@@ -365,7 +367,8 @@ def test_index_fetch_queries_idx_factor_pro(monkeypatch: pytest.MonkeyPatch) -> 
     assert "FROM stk_factor_pro" not in sql
     for column in IDX_FACTOR_PRO_COLUMNS:
         assert f"`{column}`" in sql
-    assert "pct_change" not in sql  # idx_factor_pro's spelling; must not leak in
+    assert "pct_chg" not in sql  # percent column not served by the OHLCV contract
+    assert "pct_change" not in sql  # pre-rename spelling must not leak in either
     assert "_hfq" not in sql  # stk_factor_pro-only factor columns
 
     assert result["000300.SH"].attrs["_provenance"]["table"] == "idx_factor_pro"
@@ -388,6 +391,36 @@ def test_stock_fetch_queries_stk_factor_pro(monkeypatch: pytest.MonkeyPatch) -> 
     assert stk_factor_pro_column_sql() in sql
     assert len(STK_FACTOR_PRO_COLUMNS) == 199
     assert result["600519.SH"].attrs["_provenance"]["table"] == "stk_factor_pro"
+
+
+def test_column_contracts_exist_in_metadata_snapshot() -> None:
+    """Every selected column must exist in the exported 139-table metadata.
+
+    Guards the silent-misread class the 57→139 sync exposed: a renamed or
+    dropped column would otherwise make the loader SELECT fail (or read
+    empty) at query time.
+    """
+    from backtest.loaders.clickhouse_columns import (
+        FUND_DAILY_COLUMNS,
+        IDX_FACTOR_PRO_COLUMNS,
+        STK_FACTOR_PRO_COLUMNS,
+    )
+
+    metadata_path = (
+        Path(__file__).resolve().parents[2] / "schema" / "clickhouse" / "metadata.json"
+    )
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    tables = {table["name"]: table for table in metadata["tables"]}
+    for table, contract in (
+        ("stk_factor_pro", STK_FACTOR_PRO_COLUMNS),
+        ("idx_factor_pro", IDX_FACTOR_PRO_COLUMNS),
+        ("fund_daily", FUND_DAILY_COLUMNS),
+    ):
+        actual = {column["name"] for column in tables[table]["columns"]}
+        missing = [column for column in contract if column not in actual]
+        assert (
+            missing == []
+        ), f"{table} contract columns absent from metadata: {missing}"
 
 
 def test_fund_daily_string_date_predicate_casts_the_column(

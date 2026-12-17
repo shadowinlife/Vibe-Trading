@@ -14,18 +14,20 @@ related: [CLICKHOUSE_SEMANTIC_LAYER_REPORT.md, CLICKHOUSE_SYNC_DIAGNOSIS.md]
 > **状态：D0–D3 决策已锁定（2026-08-12），待批准执行 Phase 0** — 所有触及生产库的步骤均为「dry-run 出稿 → 人工批准 → 执行 → 验证」。
 > **依据**：[`CLICKHOUSE_SEMANTIC_LAYER_RESEARCH.md`](CLICKHOUSE_SEMANTIC_LAYER_RESEARCH.md)（正式调研结论，2026-08-12）。
 > **验证**：2026-08-12 于 `root@47.98.53.40` 现场只读核验（全部为 SELECT/系统表查询，零变更）。
+>
+> **库现状（2026-12-16）**：`ashare` 已扩至 **139 表 / 2401 列 / 有注释 1380 / 约 4.905 亿行**，14 域（market / moneyflow / margin / board / sector / index / finance / holder / fund / cb / macro / basic / cross / ops）。下面 §0 是 2026-08-12 Phase 0 启动时的现场实测（表数/列数已被上述现状取代），保留为决策依据；当前事实以 `schema/clickhouse/metadata.json` 与 [README.md](README.md) 为准。
 
 ---
 
 ## 0. 真实数据验证结论
 
-### 0.1 环境快照（实测）
+### 0.1 环境快照（2026-08-12 实测；库规模已被 139 表取代，见文首现状注）
 
 | 项 | 实测值 |
 |---|---|
 | 实例 | ClickHouse **24.8.14.39**，容器 `clickhouse`（Up 2 weeks），8123/9000 映射 0.0.0.0 |
 | 网络 | 公网 `47.98.53.40:8123/9000` 被安全组拦截（实测不可达 ✅）；VPC IP **172.24.165.51**（= connector 代码默认地址，即该机 eth0）内网**无密码可达** ⚠️ |
-| 数据 | `ashare` 库 **56 张 MergeTree 表**；`stk_factor_pro` 18,295,590 行 × 6,119 标的，区间 1990-12-19 ~ **2026-07-28** |
+| 数据 | `ashare` 库 **56 张 MergeTree 表（2026-08-12 当时；现 139 张）**；`stk_factor_pro` 18,295,590 行 × 6,119 标的，区间 1990-12-19 ~ **2026-07-28** |
 | 用户 | 仅 `default`（**无密码**、全权限含 ACCESS MANAGEMENT/DROP/TRUNCATE、networks=`::/0`）；无 llm_role、无任何 role |
 | 同步管道 | `/opt/qdata/sync/`（host cron `30 18 * * 1-5`，conda env `legonanobot`），**非 git 仓库**；`schema.py` 持 `CREATE TABLE IF NOT EXISTS`（DDL 真源）、`engine.py`/`migration.py` 持 `TRUNCATE`（快照表全量覆盖） |
 | 运行时可达性 | 调用机器（MCP 运行时）位于**同 VPC 的其他 ECS/ECI**，直连 172.24.165.51:8123 无障碍（宿主机进程可用即通）；本地开发机走**公网 + 白名单**访问宿主机（SSH） |
@@ -35,7 +37,7 @@ related: [CLICKHOUSE_SEMANTIC_LAYER_REPORT.md, CLICKHOUSE_SYNC_DIAGNOSIS.md]
 | # | 调研假设 | 实测 | 方案调整 |
 |---|---|---|---|
 | 1 | `stk_factor_pro` ~199 列无标注 | ✅ **恰好 199 列**，COMMENT 0/199 | 无 |
-| 2 | 数据库层零语义 | ✅ 56 表 / **~1,279 列 COMMENT 全空**（表级 comment 亦全空） | 无 |
+| 2 | 数据库层零语义 | ✅ 全库表/列 COMMENT 全空（表级 comment 亦全空） | 无 |
 | 3 | UInt64 损坏风险（官方 MCP #111） | ⬇️ 数据列**全为 Float64**；UInt64 仅 `table_sync_state.rows_written` 1 列 | 风险降级；L3 仍自建序列化（防御纵深，防未来 schema 演进） |
 | 4 | 无只读用户 | ✅ 且比假设更差：default 无密码 + 全权限 + `::/0` | 安全加固优先级上调（P0.3） |
 | 5 | 单位换算固化在代码层 | ✅ 真实数据锚点验证：`vol=手`、`amount=千元`（`amount×10/vol≈close` 三日均交叉验证通过）、`total_mv/north_money=万元`、`margin=元` | 无；Phase 1 获得真实回归锚点 |
@@ -75,7 +77,7 @@ related: [CLICKHOUSE_SEMANTIC_LAYER_REPORT.md, CLICKHOUSE_SYNC_DIAGNOSIS.md]
 - **验收**：手动触发一次同步后，`stk_factor_pro` max(trade_date) 追平 T-1；日志 error 计数归零。
 
 ### P0.1 DDL 入仓库 ✅ 已决策：演进式（Phase 0 仓库快照+CI gate → Phase 3 回写管道并 git 化）
-- 导出全部 56 表 `SHOW CREATE TABLE` → `schema/clickhouse/ashare__<table>.sql`（每表一文件，git 版本化）。
+- 导出全部表 `SHOW CREATE TABLE` → `schema/clickhouse/ashare__<table>.sql`（每表一文件，git 版本化）。
 - 附 `schema/clickhouse/README.md`：声明真源关系（仓库 = 语义契约快照 + CI gate 依据；`/opt/qdata/sync/schema.py` = 物理建表者）与漂移处理流程。
 - 交付：`schema/clickhouse/` + 可重跑导出脚本 `tools/clickhouse_export_ddl.py`。
 
@@ -115,7 +117,7 @@ related: [CLICKHOUSE_SEMANTIC_LAYER_REPORT.md, CLICKHOUSE_SYNC_DIAGNOSIS.md]
 
 ## 4. Phase 2 — 灵活性通道（估 3~5 天，默认 Phase 1 验收后启动）
 
-- `ch_list_tables`：56 表名 + 一行描述（读表级 COMMENT）；
+- `ch_list_tables`：139 表名 + 一行描述（读表级 COMMENT）；
 - `ch_describe_table`：列/类型/COMMENT/2~3 样本行/分区与排序键；
 - `ch_query`：以 `llm_role` 连接；sqlglot SELECT-only AST 守卫 + 表白名单 + 参数化 + 强制 LIMIT 注入（默认 500 行 / 50KB 上限，超限显式截断声明）+ 30s 超时 + 查询审计日志；自建结果序列化（#111 防御纵深）；
 - 社区约束：README/SKILL.md 数量门槛（五个 README + agent/SKILL.md）同步更新。

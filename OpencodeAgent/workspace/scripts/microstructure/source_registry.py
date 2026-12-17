@@ -27,8 +27,8 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import asdict, dataclass, field
-from typing import List, Optional
+from dataclasses import asdict, dataclass
+from typing import List
 
 # ── Dataclass definitions ──────────────────────────────────────────────
 
@@ -124,7 +124,7 @@ def build_local_registry() -> List[LocalSource]:
                 "amount is in 千元 (thousands of CNY). "
                 "stk_margin.rzmre is in 元, so cross-table calculations require "
                 "unit alignment: stk_margin.rzmre / (stk_factor_pro.amount * 1000). "
-                "Has 199 columns total; key_fields lists only escape-top relevant columns."
+                "Has 261 columns total; key_fields lists only escape-top relevant columns."
             ),
         ),
         LocalSource(
@@ -174,7 +174,7 @@ def build_local_registry() -> List[LocalSource]:
                 SourceField("low", "Float64", "Low price", "点", "price"),
                 SourceField("vol", "Float64", "Volume", "手", "volume"),
                 SourceField("amount", "Float64", "Turnover value", "千元", "amount"),
-                SourceField("pct_change", "Float64", "Daily return", "%", "ratio"),
+                SourceField("pct_chg", "Float64", "Daily return", "%", "ratio"),
             ],
             notes=(
                 "Default target index for escape-top: 000001.SH (SSE Composite). "
@@ -263,7 +263,7 @@ def build_local_registry() -> List[LocalSource]:
                 SourceField("ts_code", "String", "Sector/board code", "", "identifier"),
                 SourceField("trade_date", "Date", "Trading date", "", "dimension"),
                 SourceField("close", "Float64", "Close", "点", "price"),
-                SourceField("pct_change", "Float64", "Daily return", "%", "ratio"),
+                SourceField("pct_chg", "Float64", "Daily return", "%", "ratio"),
                 SourceField("amount", "Float64", "Turnover value", "元", "amount"),
                 SourceField("turnover_rate", "Float64", "Turnover rate", "%", "ratio"),
             ],
@@ -286,7 +286,7 @@ def build_local_registry() -> List[LocalSource]:
                 SourceField("up_num", "Int64", "Number of advancers", "支", "amount"),
                 SourceField("down_num", "Int64", "Number of decliners", "支", "amount"),
                 SourceField("total_mv", "Float64", "Total market value", "万元", "amount"),
-                SourceField("pct_change", "Float64", "Index daily return", "%", "ratio"),
+                SourceField("pct_chg", "Float64", "Index daily return", "%", "ratio"),
                 SourceField("turnover_rate", "Float64", "Turnover rate", "%", "ratio"),
                 SourceField("leading", "String", "Leading stock name", "", "aux"),
                 SourceField("leading_pct", "Float64", "Leading stock return", "%", "ratio"),

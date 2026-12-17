@@ -58,6 +58,7 @@ def test_parse_comment_partial_and_needs_review() -> None:
         ("yuan (CNY)", 1.0),
         ("元", 1.0),
         ("百万元 (million CNY)", 1_000_000.0),
+        ("亿元", 100_000_000.0),
         ("percent (%)", None),
         ("ratio", None),
         ("lots", None),

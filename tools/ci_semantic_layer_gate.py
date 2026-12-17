@@ -31,7 +31,9 @@ LINK_RE = re.compile(r"\]\((tables/[a-z0-9_]+\.md)\)")
 REQUIRED_RULE_SECTIONS = ("R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8")
 
 # Upstream sources named in prose that are intentionally not warehouse tables.
-EXTERNAL_ALLOWLIST = {"fund_basic"}
+# stk_auction_o / stk_auction_c are Tushare endpoint names that appear in the
+# synced column comments (source=tushare ...) of stk_auction_open / stk_auction_close.
+EXTERNAL_ALLOWLIST = {"fund_basic", "stk_auction_o", "stk_auction_c"}
 
 
 def check(repo_root: Path) -> list[str]:

@@ -75,7 +75,8 @@ def test_yaml_contract_header(parsed: dict) -> None:
 
 
 def test_all_tier1_tables_present_with_exact_counts(parsed: dict) -> None:
-    assert set(parsed["tables"]) == set(TIER1_COUNTS)
+    # Subset, not equality: the contract grew to 83 tables; Tier-1 must remain.
+    assert set(TIER1_COUNTS) <= set(parsed["tables"])
     for table, expected in TIER1_COUNTS.items():
         columns = parsed["tables"][table]["columns"]
         assert len(columns) == expected, f"{table}: {len(columns)} != {expected}"
@@ -84,9 +85,11 @@ def test_all_tier1_tables_present_with_exact_counts(parsed: dict) -> None:
 def test_every_table_has_api_and_doc(parsed: dict) -> None:
     for table, spec in parsed["tables"].items():
         assert isinstance(spec.get("api"), str) and spec["api"], table
-        assert isinstance(spec.get("doc"), str) and spec["doc"].startswith(
-            "http"
-        ), table
+        # Tushare tables cite an http doc URL; pipeline-computed tables cite the
+        # repo contract doc (docs/CONTRACT.md) instead.
+        doc = spec.get("doc")
+        assert isinstance(doc, str) and doc, table
+        assert doc.startswith("http") or doc.startswith("docs/"), table
 
 
 def test_every_comment_is_nonempty_str(parsed: dict) -> None:

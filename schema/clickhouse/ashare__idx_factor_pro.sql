@@ -1,4 +1,3 @@
--- ClickHouse DDL snapshot: ashare.idx_factor_pro (exported by tools/clickhouse_export_ddl.py)
 CREATE TABLE ashare.idx_factor_pro
 (
     `ts_code` String,
@@ -9,7 +8,7 @@ CREATE TABLE ashare.idx_factor_pro
     `close` Float64,
     `pre_close` Float64,
     `change` Float64,
-    `pct_change` Float64,
+    `pct_chg` Float64,
     `vol` Float64,
     `amount` Float64,
     `asi_bfq` Float64,
@@ -92,5 +91,6 @@ CREATE TABLE ashare.idx_factor_pro
     `xsii_td4_bfq` Float64
 )
 ENGINE = MergeTree
+PARTITION BY toYear(trade_date)
 ORDER BY (ts_code, trade_date)
-SETTINGS index_granularity = 8192
+SETTINGS index_granularity = 8192, parts_to_throw_insert = 3000, parts_to_delay_insert = 1000

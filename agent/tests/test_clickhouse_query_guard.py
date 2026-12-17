@@ -366,6 +366,6 @@ class TestHelpers:
 
     def test_snapshot_table_names(self):
         names = snapshot_table_names()
-        assert len(names) == 56
+        assert len(names) == 139
         assert "stk_factor_pro" in names
         assert "fin_indicator" in names

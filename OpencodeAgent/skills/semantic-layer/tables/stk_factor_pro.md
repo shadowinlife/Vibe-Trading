@@ -4,17 +4,17 @@
 
 | 项 | 值 |
 |---|---|
-| 领域 | `factor` |
+| 领域 | `market` |
 | 资产类别 | `stock` |
 | 粒度 | 标的-交易日 |
 | 主键 | `ts_code`, `trade_date` |
 | 日期列 | `trade_date`（Date） |
-| 数据水位 | 2026-10-28（落后 1 自然日） |
+| 数据水位 | 2026-12-16（落后 0 自然日） |
 | 新鲜度 SLA | 1 天 |
 | 权威行情表 | 是 |
 | 可估值 | 是 |
 | 状态 | ok |
-| 行数 | 18,628,537 |
+| 行数 | 18,823,634 |
 | 列数 | 261 |
 
 ## 单位
@@ -24,10 +24,12 @@
 | `vol` | 手 |
 | `amount` | 千元 |
 | `total_mv` | 万元 |
+| `circ_mv` | 万元 |
+| `total_share` | 万股 |
 
 ## 注意事项
 
-- 涨跌幅列名是 pct_chg；指数表用 pct_change，不要跨表照抄
+- 涨跌幅列名是 pct_chg（stk_*/idx_* 已统一；旧 pct_change 列名已废弃，不要照抄）
 - close 不复权，close_hfq 后复权；回测必须显式声明用哪一列
 - 生产库实际 261 列，仓库旧文档称 199 列，以本表全列清单为准
 
@@ -40,7 +42,7 @@ SELECT trade_date, close, pe_ttm, pb FROM stk_factor_pro WHERE ts_code='600519.S
 
 ## 相关表
 
-[`stk_info`](stk_info.md), [`trade_calendar`](trade_calendar.md)
+[`stk_info`](stk_info.md), [`trade_calendar`](trade_calendar.md), [`stk_daily_basic`](stk_daily_basic.md)
 
 ## 列清单（261 列，有注释 199 列）
 

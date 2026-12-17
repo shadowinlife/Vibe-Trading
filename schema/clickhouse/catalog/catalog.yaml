@@ -6,10 +6,14 @@
 # 不要在这里重复抄列清单。
 #
 # 数据水位（最新日期、落后天数）由生成器按 metadata.json 实时计算，
-# 因此这里不要手写「已停更」之类的时效判断。
-version: 1
+# 因此这里不要手写「已停更」之类的时效判断（停更/发布节奏等结构性事实除外，见 R10）。
+#
+# 单位权威来源 = schema/clickhouse/comments.yaml（83 表 1380 列）。
+# 未覆盖表的单位按 Tushare 口径推断并在 caveats 标注「列注释未登记/needs_review」。
+# 139 表 / 14 域，与 metadata.json 表集合一一对应（2026-12-16 同步）。
+version: 2
 database: ashare
-updated: "2026-10-29"
+updated: "2026-12-16"
 owner: mymain
 
 defaults:
@@ -18,379 +22,562 @@ defaults:
   authoritative: false           # 是否为该资产类的权威行情表
   asset_class: stock
 
-# 领域用于 INDEX.md 分组，也是「该查哪张表」的第一层路由。
+# 领域用于 INDEX.md 分组，也是「该查哪张表」的第一层路由（14 域）。
 domains:
-  basic: 标的基础信息（股票/指数/板块/交易日历）
-  quote: 行情与量价
-  factor: 因子与估值
-  flow: 资金、筹码、两融、北向
-  event: 公司行为与事件（分红/解禁/回购/质押/增减持/调研）
+  market: 行情与估值（日线/周月线/每日指标/复权因子/集合竞价/九转）
+  moneyflow: 资金流（个股/板块/大盘/沪深港通十大成交）
+  margin: 两融（融资融券明细/统计/标的/担保券）
+  board: 龙虎榜与打板（龙虎榜/涨跌停榜单/连板/开盘啦/游资/券商金股）
+  sector: 板块概念（同花顺/通达信/东财/申万/中信行业）
+  index: 指数（指数行情/权重/国际指数/市场统计/公告）
   finance: 财务报表与披露
+  holder: 股东与股权（户数/增减持/质押/回购/解禁/分红/增发/薪酬/调研/异常波动）
   fund: 基金与 ETF
-  ops: 运维元数据（同步状态、漂移日志）
+  cb: 可转债
+  macro: 宏观（利率/月度统计）
+  basic: 标的基础信息（股票/交易日历/ST/停复牌）
+  cross: 跨市场与筹码（A/H比价/沪深股通持股/CCASS/大宗/筹码）
+  ops: 运维元数据（同步状态/漂移日志/行业景气拥挤度）
 
 tables:
-  # ---------------- 个股 ----------------
-  stk_factor_pro:
-    domain: factor
+  # ================= market 行情与估值（10） =================
+  stk_daily:
+    domain: market
     grain: 标的-交易日
     primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: A 股日线（未复权 OHLCV），轻量行情查询；估值/复权/技术指标用 stk_factor_pro
+    units: {vol: 手, amount: 千元}
+    caveats: ["列注释未登记，单位按 Tushare daily 口径（vol 手、amount 千元）"]
+    related: [stk_factor_pro, stk_adj_factor]
+  stk_daily_basic:
+    domain: market
+    grain: 标的-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    valuation: true
+    use: 每日估值指标核心（pe/pe_ttm/pb/ps/ps_ttm/股息率/换手/市值），估值筛选首选
+    units: {pe: 比值, pe_ttm: 比值, pb: 比值, turnover_rate: 百分比, dv_ratio: 百分比, total_mv: 万元, circ_mv: 万元, total_share: 万股, float_share: 万股}
+    caveats: ["市值 total_mv/circ_mv 万元、股本万股；close 列注释 needs_review"]
+    related: [stk_factor_pro, stk_adj_factor]
+  stk_adj_factor:
+    domain: market
+    grain: 标的-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 复权因子（前/后复权计算必需），后复权价 = 不复权价 × adj_factor
+    units: {adj_factor: 无量纲}
+    related: [stk_factor_pro, stk_daily]
+  stk_weekly:
+    domain: market
+    grain: 标的-周（周末交易日）
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 5
+    use: 周线行情，仅周末交易日有数据，平日为空属正常
+    units: {pct_chg: 原始小数}
+    caveats: ["pct_chg 是原始小数（ratio），×100 才是百分比，与日线 pct_chg（百分值）不同", "价格/量/额列注释 needs_review，单位未登记，按日线口径推断需核实"]
+    related: [stk_daily, stk_monthly]
+  stk_monthly:
+    domain: market
+    grain: 标的-月（月末交易日）
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 23
+    use: 月线行情，仅月末交易日有数据
+    units: {pct_chg: 原始小数}
+    caveats: ["pct_chg 是原始小数（ratio），×100 才是百分比，与日线 pct_chg（百分值）不同", "价格/量/额列注释 needs_review，单位未登记，按日线口径推断需核实"]
+    related: [stk_daily, stk_weekly]
+  stk_bak_daily:
+    domain: market
+    grain: 标的-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 备用行情（daily 补充口径，含换手率/量比/活跃度等）
+    units: {pct_chg: 百分比, turn_over: 百分比, vol_ratio: 比值, pe: 比值, total_share: 亿股, float_share: 亿股}
+    caveats: ["上游 pct_change 已映射为 pct_chg", "价格/量/额/市值等多列注释 needs_review，单位未登记需核实"]
+    related: [stk_daily]
+  stk_factor_pro:
+    domain: market
+    grain: 标的-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
     authoritative: true
     valuation: true
     use: 个股日行情 + 估值（pe/pe_ttm/pb/ps/dv_ratio）+ 复权价 + 200+ 技术指标的首选表
-    units: {vol: 手, amount: 千元, total_mv: 万元}
+    units: {vol: 手, amount: 千元, total_mv: 万元, circ_mv: 万元, total_share: 万股}
     caveats:
-      - "涨跌幅列名是 pct_chg；指数表用 pct_change，不要跨表照抄"
+      - "涨跌幅列名是 pct_chg（stk_*/idx_* 已统一；旧 pct_change 列名已废弃，不要照抄）"
       - "close 不复权，close_hfq 后复权；回测必须显式声明用哪一列"
       - "生产库实际 261 列，仓库旧文档称 199 列，以本表全列清单为准"
     examples:
       - "SELECT trade_date, close, pe_ttm, pb FROM stk_factor_pro WHERE ts_code='600519.SH' AND trade_date >= today()-30 ORDER BY trade_date"
-    related: [stk_info, trade_calendar]
-
-  stk_info:
-    domain: basic
-    asset_class: stock
-    grain: 全量快照
-    primary_key: [ts_code]
-    date_column: null
-    freshness_sla_days: 7
-    use: A 股股票基础信息（名称、行业、上市状态、实控人），代码↔名称解析的第一站
-    caveats:
-      - "快照表，无交易日维度；历史名称变化查 stk_name_history"
-    examples:
-      - "SELECT ts_code, name, industry FROM stk_info WHERE name LIKE '%宁德%'"
-    related: [stk_name_history, trade_calendar]
-
-  stk_name_history:
-    domain: basic
-    grain: 标的-报告期
-    primary_key: [ts_code, end_date]
-    date_column: end_date
-    freshness_sla_days: 30
-    use: 股票曾用名与变更原因，做名称模糊匹配前先确认不是旧名
-    caveats: ["end_date 为 String（YYYYMMDD），按日期过滤需 toDate()"]
-    related: [stk_info]
-
-  stk_company:
-    domain: basic
-    grain: 全量快照
-    primary_key: [ts_code]
-    date_column: null
-    freshness_sla_days: 30
-    use: 公司概况（注册地、上市日期、主营业务、法人）
-    related: [stk_info]
-
-  stk_bse_mapping:
-    domain: basic
-    asset_class: market
-    grain: 全量快照
-    primary_key: [o_code, n_code]
-    date_column: null
-    freshness_sla_days: 365
-    use: 北交所旧代码与新代码映射；查询北交所历史代码前先过这张表
-    related: [stk_info]
-
-  trade_calendar:
-    domain: basic
-    asset_class: market
-    grain: 全量快照
-    primary_key: [cal_date]
-    date_column: null
-    freshness_sla_days: 30
-    use: 交易日历（2000-2030），判断「最新应有交易日」「是否休市」的唯一依据
-    caveats:
-      - "不要用 max(trade_date) FROM 某行情表 推断今天是否该有数据；用本表 is_open=1"
-    examples:
-      - "SELECT max(cal_date) FROM trade_calendar WHERE is_open=1 AND cal_date < today()"
-    related: [table_sync_state]
-
-  # ---------------- 行情 ----------------
-  stk_limit:
-    domain: quote
+    related: [stk_info, trade_calendar, stk_daily_basic]
+  stk_auction_open:
+    domain: market
     grain: 标的-交易日
     primary_key: [ts_code, trade_date]
-    freshness_sla_days: 2
-    use: 每日涨停价/跌停价，用于判断封板、连板与可成交性
-    caveats: ["1826 万行，按 ts_code + 日期区间过滤，不要全表扫"]
-    related: [stk_factor_pro, stk_st_daily]
-
-  stk_suspend:
-    domain: quote
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 开盘集合竞价（竞价 OHLC + vwap）
+    units: {vol: 股, amount: 元}
+    caveats: ["vol 单位是股、amount 是元，与日线（vol 手/amount 千元）不同，不要照抄", "OHLC/vwap 列注释 needs_review"]
+    related: [stk_auction_close, stk_daily]
+  stk_auction_close:
+    domain: market
     grain: 标的-交易日
     primary_key: [ts_code, trade_date]
-    use: 停复牌日历；回测遇停牌应跳过而不是按前收盘成交
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 收盘集合竞价（15:00 竞价 OHLC + vwap）
+    units: {vol: 股, amount: 元}
+    caveats: ["vol 单位是股、amount 是元，与日线（vol 手/amount 千元）不同，不要照抄", "OHLC/vwap 列注释 needs_review"]
+    related: [stk_auction_open, stk_daily]
+  stk_nineturn:
+    domain: market
+    grain: 标的-交易日-频率
+    primary_key: [ts_code, trade_date, freq]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 神奇九转指标（nine_up_turn=+9 上九转 / nine_down_turn=-9 下九转）
+    caveats:
+      - "trade_date 为 Date 类型 + 月分区（I15 修正，旧 String 误建已废弃）"
+      - "pk 含 freq（默认 daily），查询须带 freq 过滤或明确频率"
+      - "价格/量/额列注释 needs_review，单位未登记"
     related: [stk_factor_pro]
 
-  stk_st_daily:
-    domain: quote
-    grain: 标的-交易日
-    primary_key: [ts_code, trade_date]
-    use: ST / *ST / 退市风险状态日历，做可交易池过滤
-    related: [stk_info, stk_limit]
-
-  stk_ah_comparison:
-    domain: quote
-    grain: 标的-交易日
-    primary_key: [ts_code, trade_date]
-    use: A/H 股比价（同一公司的 A 股与 H 股价格、溢价率）
-    caveats: ["pct 列名为 pct_chg"]
-    related: [stk_info]
-
-  # ---------------- 资金 / 筹码 / 两融 ----------------
+  # ================= moneyflow 资金流（11） =================
   stk_moneyflow:
-    domain: flow
+    domain: moneyflow
     grain: 标的-交易日
     primary_key: [ts_code, trade_date]
-    use: 个股大中小单资金净流向（主力/超大单/大单/中单/小单）
-    units: {buy_elg_amount: 万元, net_mf_amount: 万元}
-    related: [stk_moneyflow_ths, stk_factor_pro]
-
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 个股大中小单资金净流向（主力/超大单/大单/中单/小单，东财口径）
+    units: {buy_elg_amount: 万元, net_mf_amount: 万元, buy_lg_amount: 万元}
+    caveats: ["所有金额列万元（×10000→元），*_vol 手；与板块资金流单位不同，见 R9"]
+    related: [stk_moneyflow_ths, stk_moneyflow_dc, stk_factor_pro]
   stk_moneyflow_ths:
-    domain: flow
+    domain: moneyflow
     grain: 标的-交易日
     primary_key: [ts_code, trade_date]
-    use: 同花顺口径资金流向，与 stk_moneyflow（东财口径）互为交叉验证
-    caveats: ["涨跌幅列名是 pct_change，与 stk_moneyflow 不同口径"]
-    related: [stk_moneyflow]
-
-  stk_margin:
-    domain: flow
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 同花顺口径个股资金流向，与 stk_moneyflow（东财口径）互为交叉验证
+    units: {net_amount: 万元, buy_lg_amount: 万元, buy_md_amount: 万元, buy_sm_amount: 万元}
+    caveats: ["涨跌幅列名已改为 pct_chg（旧 pct_change 废弃）", "金额万元；本表 comments.yaml 未覆盖，单位按同步规格/Tushare 口径，needs_review"]
+    related: [stk_moneyflow, stk_moneyflow_dc]
+  stk_moneyflow_dc:
+    domain: moneyflow
     grain: 标的-交易日
-    primary_key: [ts_code, trade_date]
-    freshness_sla_days: 2
-    use: 融资融券明细（融资余额、融券余量、偿还量），判断杠杆资金方向
-    units: {rzye: 元, rzmre: 元, rqyl: 股}
-    related: [stk_factor_pro]
-
+    primary_key: [trade_date, ts_code]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 个股资金流向（东财口径，超大/大/中/小单）
+    units: {net_amount: 万元, buy_elg_amount: 万元, buy_lg_amount: 万元}
+    caveats: ["金额万元（×10000→元）；*_rate 为百分比；close 列注释 needs_review", "历史自 2024-01-01 起"]
+    related: [stk_moneyflow, stk_moneyflow_ths]
   stk_moneyflow_hsgt:
-    domain: flow
+    domain: moneyflow
     asset_class: market
     grain: 交易日
     primary_key: [trade_date]
+    date_column: trade_date
     freshness_sla_days: 1
     use: 沪深港通资金（北向/南向）
+    units: {north_money: 百万元, south_money: 百万元, hgt: 百万元, sgt: 百万元}
     caveats:
-      - "2024-08-19 起北向不再披露日度净买入，hgt/sgt/north_money 已是成交额（百万元），不是净流入"
-      - "2026-10-29 实测停在 2026-07-22；引用前先看本表水位行"
-    units: {north_money: 百万元, south_money: 百万元}
-    related: [trade_calendar]
+      - "单位百万元（输出 million CNY factor 1）"
+      - "2024-08-19 起北向不再披露日度净买入，hgt/sgt/north_money 已是成交额语义，不是净流入"
+    related: [trade_calendar, stk_hsgt_top10]
+  stk_moneyflow_mkt_dc:
+    domain: moneyflow
+    asset_class: market
+    grain: 交易日
+    primary_key: [trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 大盘资金流向（东财，全市场主力/超大/大/中/小单净额）
+    caveats: ["沪深两市涨跌幅列名为 pct_change_sh / pct_change_sz（不是 pct_chg）", "本表 comments.yaml 未覆盖，金额单位未登记，引用前核实列注释（needs_review）"]
+    related: [stk_moneyflow_dc]
+  stk_moneyflow_ind_ths:
+    domain: moneyflow
+    asset_class: board
+    grain: 行业板块-交易日
+    primary_key: [trade_date, ts_code]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 行业资金流向（同花顺口径，ts_code 为行业板块代码）
+    units: {net_amount: 亿元, net_buy_amount: 亿元, net_sell_amount: 亿元}
+    caveats: ["金额亿元（×1e8→元），与个股资金流（万元）不同，严禁跨表照抄，见 R9", "close_price 列注释 needs_review；pct_change_stock 为成分股涨跌幅辅助列"]
+    related: [stk_moneyflow_cnt_ths, stk_moneyflow_ind_dc]
+  stk_moneyflow_cnt_ths:
+    domain: moneyflow
+    asset_class: board
+    grain: 概念板块-交易日
+    primary_key: [trade_date, ts_code]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 概念板块资金流向（同花顺口径，ts_code 为概念板块代码）
+    units: {net_amount: 亿元, net_buy_amount: 亿元, net_sell_amount: 亿元}
+    caveats: ["金额亿元（×1e8→元），与个股资金流（万元）不同，严禁跨表照抄，见 R9", "close_price 列注释 needs_review"]
+    related: [stk_moneyflow_ind_ths, stk_moneyflow_ind_dc]
+  stk_moneyflow_ind_dc:
+    domain: moneyflow
+    asset_class: board
+    grain: 板块-交易日-类型
+    primary_key: [trade_date, ts_code, content_type]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 板块资金流向（东财口径，content_type 区分行业/概念/地域）
+    units: {net_amount: 元, buy_elg_amount: 元, buy_lg_amount: 元}
+    caveats: ["金额元（yuan CNY，factor 1），与个股资金流（万元）/同花顺板块（亿元）都不同，见 R9", "ts_code 为东财板块代码（BK*）；pk 含 content_type"]
+    related: [stk_moneyflow_ind_ths, idx_daily_dc]
+  stk_hsgt_top10:
+    domain: moneyflow
+    grain: 交易日-标的-市场-排名
+    primary_key: [trade_date, ts_code, market_type, rank]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 沪深股通十大成交股（北向活跃股）
+    units: {amount: 元, net_amount: 元, buy: 元, sell: 元}
+    caveats: ["金额元；market_type 区分沪/深股通，rank 1-10；close/change 列注释 needs_review"]
+    related: [stk_moneyflow_hsgt, stk_ggt_top10]
+  stk_ggt_top10:
+    domain: moneyflow
+    grain: 交易日-标的-市场-排名
+    primary_key: [trade_date, ts_code, market_type, rank]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 港股通十大成交股（南向活跃股）
+    units: {amount: 元, net_amount: 元}
+    caveats: ["涨跌幅列名是 p_change（不是 pct_chg）", "列注释全部 needs_review（无官方文档，按列名推断）；金额单位按同步规格为元，引用前核实"]
+    related: [stk_hsgt_top10, stk_ggt_daily]
+  stk_ggt_daily:
+    domain: moneyflow
+    asset_class: market
+    grain: 交易日
+    primary_key: [trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 港股通每日成交统计（南向资金日度汇总）
+    caveats: ["列注释全部 needs_review（无官方文档）；金额/数量单位未登记，引用前核实，不要默认"]
+    related: [stk_ggt_top10, stk_moneyflow_hsgt]
 
-  stk_cyq_perf:
-    domain: flow
+  # ================= margin 两融（6） =================
+  stk_margin:
+    domain: margin
     grain: 标的-交易日
     primary_key: [ts_code, trade_date]
-    use: 筹码分布派生指标（获利比例、平均成本、90/70 成本区间与集中度）
-    caveats: ["无官方原始源，属派生量；2026-07-27 后停更，先看水位"]
-    related: [stk_cyq_chips, stk_factor_pro]
+    date_column: trade_date
+    freshness_sla_days: 2
+    use: 个股融资融券明细（融资余额、融券余量、偿还量），判断杠杆资金方向
+    units: {rzye: 元, rzmre: 元, rzche: 元, rqye: 元, rzrqye: 元, rqyl: 股, rqchl: 股, rqmcl: 股/份/手}
+    related: [stk_factor_pro, stk_margin_sum]
+  stk_margin_sum:
+    domain: margin
+    asset_class: market
+    grain: 交易日-交易所
+    primary_key: [trade_date, exchange_id]
+    date_column: trade_date
+    freshness_sla_days: 2
+    use: 两融交易汇总（按交易所）
+    units: {rzye: 元, rzmre: 元, rzrqye: 元, rqyl: 股}
+    caveats: ["列注释未登记，单位按 Tushare margin 口径（余额元/余量股）"]
+    related: [stk_margin, stk_margin_mkt_d]
+  stk_margin_secs:
+    domain: margin
+    grain: 交易日-标的
+    primary_key: [trade_date, ts_code]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 融资融券标的清单（盘前），判断标的是否具备两融资格
+    related: [stk_margin]
+  stk_margin_mkt_d:
+    domain: margin
+    asset_class: market
+    grain: 交易日
+    primary_key: [trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 两融市场每日统计（全市场余额/参与投资者数）
+    units: {fin_balance: 亿元, sec_balance: 亿元, total_balance: 亿元, fin_buy_amt: 亿元}
+    caveats: ["全市场余额亿元，与个股 stk_margin（元）不同，见 R9；balance_ratio 百分比"]
+    related: [stk_margin_sum, stk_margin_mkt_m]
+  stk_margin_mkt_m:
+    domain: margin
+    asset_class: market
+    grain: 月（YYYYMM）
+    primary_key: [month]
+    date_column: null
+    freshness_sla_days: 50
+    use: 两融市场月度统计，次月上旬发布
+    units: {rzye: 亿元, rzmre: 亿元, rzrqye: 亿元}
+    caveats: ["month 为 YYYYMM 字符串，无日期列；余额亿元；次月上旬发布，平日无新数据属正常"]
+    related: [stk_margin_mkt_d]
+  stk_margin_coll:
+    domain: margin
+    grain: 交易日-标的-序号
+    primary_key: [trade_date, ts_code, seq_no]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 两融担保券统计（逐券担保数量/市值/折算率）
+    units: {qty: 万股, pre_qty: 万股, change_qty: 万股, guar_mcap: 亿元, total_mcap: 亿元, guar_ratio: 百分比}
+    caveats: ["pk 含 seq_no；担保数量万股、市值亿元"]
+    related: [stk_margin]
 
-  stk_cyq_chips:
-    domain: flow
-    grain: 标的-交易日-价格
-    primary_key: [ts_code, trade_date, price]
-    status: excluded
-    use: 逐价位筹码占比（当前为空表，不要依赖）
-    caveats: ["2026-10-29 实测 0 行；Tushare 该接口按 ts_code 取数，不是按日期，属已知缺口"]
-    related: [stk_cyq_perf]
-
-  # ---------------- 龙虎榜 / 大宗 ----------------
+  # ================= board 龙虎榜与打板（12） =================
   stk_top_list:
-    domain: flow
+    domain: board
     grain: 标的-交易日
     primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
     use: 龙虎榜上榜个股与上榜原因、买卖额
-    caveats: ["列名 pct_change；2026-07-22 后停更"]
+    units: {amount: 元, l_buy: 元, l_sell: 元, net_amount: 元, float_values: 元}
+    caveats: ["涨跌幅列名已改为 pct_chg（旧 pct_change 废弃）；金额元，turnover_rate/net_rate 百分比"]
     related: [stk_top_inst]
-
   stk_top_inst:
-    domain: flow
+    domain: board
     grain: 标的-交易日-席位
     primary_key: [ts_code, trade_date, exalter]
+    date_column: trade_date
+    freshness_sla_days: 1
     use: 龙虎榜买卖席位（营业部/机构专用），每边仅披露前 5 名
-    caveats: ["交易所只披露每边前 5 名，不存在「全席位」数据；2026-07-22 后停更"]
+    units: {buy: 元, sell: 元, net_buy: 元}
+    caveats: ["交易所只披露每边前 5 名，不存在「全席位」数据；buy_rate/sell_rate 百分比"]
     related: [stk_top_list]
-
-  stk_block_trade:
-    domain: flow
-    grain: 成交笔-交易日
-    primary_key: [ts_code, trade_date, buyer, seller]
-    use: 大宗交易逐笔（成交价、成交量、溢价率、买卖营业部）
-    caveats: ["2026-07-22 后停更，先看水位"]
-    related: [stk_factor_pro]
-
-  # ---------------- 事件 ----------------
-  stk_dividend:
-    domain: event
-    grain: 标的-除权除息日
-    primary_key: [ts_code, end_date]
-    date_column: end_date
-    freshness_sla_days: 30
-    use: 分红送股方案与除权除息日，复权因子校验的辅助表
-    caveats: ["end_date 为 String（YYYYMMDD）"]
-    related: [stk_factor_pro]
-
-  stk_share_float:
-    domain: event
-    grain: 标的-解禁日
-    primary_key: [ts_code, ann_date]
-    date_column: ann_date
-    freshness_sla_days: 30
-    use: 限售股解禁（解禁数量、占比、股东类型），判断供给冲击
-    caveats: ["ann_date 为 String（YYYYMMDD）"]
-    related: [stk_info]
-
-  stk_repurchase:
-    domain: event
-    grain: 标的-公告
-    primary_key: [ts_code, ann_date]
-    freshness_sla_days: 30
-    use: 股份回购进度（预案/实施/完成）与回购数量金额
-    caveats: ["2025-07 后停更，先看水位"]
-    related: [stk_info]
-
-  stk_holdertrade:
-    domain: event
-    grain: 标的-公告-股东
-    primary_key: [ts_code, ann_date, holder_name]
-    date_column: ann_date
-    freshness_sla_days: 30
-    use: 股东/高管增减持（方向、股数、均价、占比）
-    caveats: ["ann_date 为 String；2026-07-22 后停更"]
-    related: [stk_holdernumber]
-
-  stk_holdernumber:
-    domain: event
-    grain: 标的-公告期
-    primary_key: [ts_code, end_date]
-    date_column: end_date
-    freshness_sla_days: 30
-    use: 股东户数与户均持股，判断筹码集中度变化
-    caveats: ["ann_date/end_date 为 String；历史数据含非法日期哨兵值，过滤时先 toDateOrNull"]
-    related: [stk_holdertrade]
-
-  stk_pledge_stat:
-    domain: event
-    grain: 标的-统计期
-    primary_key: [ts_code, end_date]
-    date_column: end_date
-    freshness_sla_days: 30
-    use: 股权质押比例与质押次数（中登周频）
-    caveats: ["end_date 为 String；中登按周披露，不能按日回补"]
-    related: [stk_pledge_detail]
-
-  stk_pledge_detail:
-    domain: event
-    grain: 标的-公告-质押笔
-    primary_key: [ts_code, ann_date, pledgor]
-    date_column: ann_date
-    freshness_sla_days: 30
-    use: 股权质押逐笔明细（质押方、质权方、数量）
-    caveats: ["日期列为 String，含 99990101 哨兵值，必须过滤"]
-    related: [stk_pledge_stat]
-
-  stk_managers:
-    domain: event
-    grain: 标的-任职期
-    primary_key: [ts_code, ann_date, name]
-    date_column: ann_date
-    freshness_sla_days: 30
-    use: 董监高人员与任职、薪酬
-    caveats: ["ann_date 为 String；2025-12 后停更"]
-    related: [stk_company]
-
-  stk_rewards:
-    domain: event
-    grain: 标的-公告-激励对象
-    primary_key: [ts_code, ann_date, name]
-    date_column: ann_date
-    freshness_sla_days: 30
-    use: 股权激励与员工持股计划明细
-    caveats: ["ann_date 为 String；数据水位见本表首行"]
-    related: [stk_managers]
-
-  stk_surv:
-    domain: event
-    grain: 标的-调研活动
-    primary_key: [ts_code, surv_date]
-    date_column: surv_date
-    freshness_sla_days: 30
-    use: 机构调研记录（参与机构、调研日期、接待人员）
-    related: [stk_info]
-
-  stk_new_share:
-    domain: event
-    grain: 标的-发行
-    primary_key: [ts_code]
-    date_column: null
-    freshness_sla_days: 30
-    use: 新股发行信息（发行价、发行量、上市日）
-    related: [stk_info]
-
+  stk_limit:
+    domain: board
+    grain: 标的-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 2
+    use: 每日涨停价/跌停价，用于判断封板、连板与可成交性
+    units: {up_limit: 元, down_limit: 元}
+    caveats: ["1846 万行，按 ts_code + 日期区间过滤，不要全表扫", "列注释未登记，单位按 Tushare 口径（元）"]
+    related: [stk_factor_pro, stk_st_daily]
+  stk_limit_list_d:
+    domain: board
+    grain: 标的-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 涨跌停名单（东财，涨停/跌停/炸板），做情绪与连板统计
+    caveats: ["上游限速 200 次/分；涨跌幅列名 pct_chg"]
+    related: [stk_limit, stk_limit_list_ths]
+  stk_limit_list_ths:
+    domain: board
+    grain: 交易日-标的-类型
+    primary_key: [trade_date, ts_code, limit_type]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 涨跌停榜单（同花顺，limit_type 区分涨停/跌停/炸板）
+    units: {price: 元, pct_chg: 百分比, turnover_rate: 百分比, open_num: 次}
+    caveats: ["pk 含 limit_type；limit_order/limit_amount/free_float 等列注释 needs_review"]
+    related: [stk_limit_list_d, stk_limit_step]
+  stk_limit_step:
+    domain: board
+    grain: 交易日-标的
+    primary_key: [trade_date, ts_code]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 涨停连板天梯（nums = 连板数）
+    units: {nums: 次}
+    related: [stk_limit_list_ths, stk_limit_cpt_list]
+  stk_limit_cpt_list:
+    domain: board
+    asset_class: board
+    grain: 交易日-板块
+    primary_key: [trade_date, ts_code]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 涨停最强板块统计（ts_code 为板块代码）
+    units: {pct_chg: 百分比, days: 天, cons_nums: 只, up_nums: 只}
+    related: [stk_limit_step, stk_kpl_concept]
+  stk_kpl_list:
+    domain: board
+    grain: 交易日-标的
+    primary_key: [trade_date, ts_code]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 开盘啦榜单（题材/人气榜，含涨停/炸板/最后封板时间等）
+    caveats: ["列注释未登记，单位按 Tushare kpl_list 口径；涨跌幅列名 pct_chg"]
+    related: [stk_kpl_concept, stk_limit_list_ths]
+  stk_kpl_concept:
+    domain: board
+    asset_class: board
+    grain: 交易日-题材
+    primary_key: [trade_date, ts_code]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 开盘啦题材成分，与 stk_kpl_list 榜单互补
+    caveats: ["z_t_num/up_num 列注释 needs_review"]
+    related: [stk_kpl_list]
   stk_hm_list:
-    domain: basic
+    domain: board
     asset_class: market
     grain: 全量快照
     primary_key: [name]
     date_column: null
     freshness_sla_days: 30
-    use: 沪深港通标的名单
-    related: [stk_hk_hold]
-
-  stk_hk_hold:
-    domain: flow
-    grain: 标的-交易日
-    primary_key: [ts_code, trade_date]
-    use: 沪深股通持股（持股数量、占比）
-    caveats: ["2026-07-22 后停更"]
-    related: [stk_hm_list]
-
-  stk_ccass_hold:
-    domain: flow
-    grain: 标的-交易日
-    primary_key: [ts_code, trade_date]
-    use: 香港中央结算持股（陆股通托管口径）
-    caveats: ["2026-06-10 后停更"]
-    related: [stk_hk_hold]
-
-  stk_limit_list_d:
-    domain: quote
-    grain: 标的-交易日
-    primary_key: [ts_code, trade_date]
-    use: 涨跌停名单（涨停/跌停/炸板），做情绪与连板统计
-    caveats: ["2024-05-30 后停更；新数据请用 stk_limit 自行判定"]
-    related: [stk_limit]
-
-  # ---------------- 指数 / 板块 ----------------
-  idx_factor_pro:
-    domain: factor
-    asset_class: index
-    grain: 标的-交易日
-    primary_key: [ts_code, trade_date]
-    authoritative: true
-    use: 指数日行情 + 80+ 技术指标（含 000300.SH / 000688.SH 等 4103 个指数代码）
-    caveats:
-      - "只含价格与技术因子，没有任何 pe/pb 列；指数估值查 idx_dailybasic"
-      - "涨跌幅列名是 pct_change"
-    examples:
-      - "SELECT trade_date, close, pct_change FROM idx_factor_pro WHERE ts_code='000688.SH' ORDER BY trade_date DESC LIMIT 20"
-    related: [idx_info, idx_weight, idx_dailybasic]
-
-  idx_dailybasic:
-    domain: factor
-    asset_class: index
-    grain: 标的-交易日
-    primary_key: [ts_code, trade_date]
-    valuation: true
+    use: 游资（热钱）名录，pk 为游资名称
+    related: [stk_hm_detail]
+  stk_hm_detail:
+    domain: board
+    grain: 交易日-标的-游资
+    primary_key: [trade_date, ts_code, hm_name]
+    date_column: trade_date
     freshness_sla_days: 1
-    use: 指数估值（pe / pe_ttm / pb / 换手率），唯一提供指数市盈率的表
-    caveats:
-      - "2026-10-29 实测：仅 12 个指数代码，不含 000688.SH（科创50）"
-      - "2026-10-29 实测停在 2025-07-04；不要把它当全指数覆盖"
-    examples:
-      - "SELECT trade_date, pe_ttm, pb FROM idx_dailybasic WHERE ts_code='000300.SH' ORDER BY trade_date DESC LIMIT 5"
-    related: [idx_factor_pro, idx_info]
+    use: 游资每日交易明细，与 stk_hm_list 名录互补
+    units: {buy_amount: 元, sell_amount: 元, net_amount: 元}
+    caveats: ["pk 含 hm_name；金额元"]
+    related: [stk_hm_list]
+  stk_broker_recommend:
+    domain: board
+    grain: 月-券商-标的
+    primary_key: [month, broker, ts_code]
+    date_column: null
+    freshness_sla_days: 50
+    use: 券商月度金股
+    caveats: ["month 为 YYYYMM 字符串，无日期列；月度发布"]
+    related: [stk_info]
 
+  # ================= sector 板块概念（12） =================
+  idx_ths_classify:
+    domain: sector
+    asset_class: board
+    grain: 全量快照
+    primary_key: [ts_code]
+    date_column: null
+    freshness_sla_days: 30
+    use: 同花顺板块分类快照（概念/行业/地域/风格，约 2517 条），ts_code 形如 885556.TI
+    units: {count: 只}
+    related: [idx_ths_daily, idx_ths_member]
+  idx_ths_daily:
+    domain: sector
+    asset_class: board
+    grain: 板块-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 同花顺概念板块行情（点位/成交额）
+    units: {pct_chg: 百分比, turnover_rate: 百分比, vol: 手}
+    caveats: ["点位列为无量纲指数点；avg_price 列注释 needs_review"]
+    related: [idx_ths_classify, idx_ths_member]
+  idx_ths_member:
+    domain: sector
+    asset_class: board
+    grain: 板块-成分股快照
+    primary_key: [ts_code, con_code]
+    date_column: null
+    freshness_sla_days: 8
+    use: 同花顺板块成分（ts_code 驱动，universe=idx_ths_classify，周日影子刷新）
+    related: [idx_ths_classify, idx_ths_daily]
+  idx_tdx_classify:
+    domain: sector
+    asset_class: board
+    grain: 板块-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 通达信板块分类日快照（含板块股本/市值），20260601 起有数据
+    units: {total_share: 亿股, float_share: 亿股, total_mv: 亿元, float_mv: 亿元, idx_count: 只}
+    related: [idx_tdx_daily, idx_tdx_member]
+  idx_tdx_daily:
+    domain: sector
+    asset_class: board
+    grain: 板块-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 通达信板块行情（2026 年新接口，20260601 起有数据）
+    units: {pct_chg: 百分比, vol: 手, amount: 万元, float_mv: 亿元, total_share: 亿股, pe: 比值, pb: 比值}
+    caveats: ["amount 万元、市值亿元（与 idx_daily_info 的亿元成交额不同）；bm_net 列注释 needs_review"]
+    related: [idx_tdx_classify, idx_tdx_member]
+  idx_tdx_member:
+    domain: sector
+    asset_class: board
+    grain: 板块-成分股-交易日
+    primary_key: [trade_date, ts_code, con_code]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 通达信板块成分日快照（单页 3000 需分页）
+    caveats: ["1357 万行，按 trade_date + ts_code 过滤"]
+    related: [idx_tdx_classify, idx_tdx_daily]
+  idx_dc_concept:
+    domain: sector
+    asset_class: board
+    grain: 概念-交易日
+    primary_key: [theme_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 东财概念板块分类/热度，成分走 idx_member_daily
+    units: {pct_chg: 百分比}
+    caveats: ["theme_code 为板块键（不是 ts_code）；hot/strength/z_t_num/main_change/lead_stock 等列注释 needs_review"]
+    related: [idx_member_daily, idx_daily_dc]
+  idx_member_daily:
+    domain: sector
+    asset_class: board
+    grain: 交易日-板块-成分股
+    primary_key: [ts_code, con_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 东财板块成分股每日快照（dc_member，3524 万行），回溯历史成分
+    caveats: ["只记录成员关系，无权重；权重查 idx_weight"]
+    related: [idx_weight, idx_dc_concept]
+  idx_sw_classify:
+    domain: sector
+    asset_class: board
+    grain: 行业层级字典
+    primary_key: [index_code]
+    date_column: null
+    freshness_sla_days: 90
+    use: 申万行业分类字典（SW2014+SW2021，L1/L2/L3 层级与代码，seed 一次性写入）
+    caveats:
+      - "纯分类维表：没有日期列、没有涨跌幅列，不能用来算行业涨幅"
+      - "行业行情请用 idx_sw_daily，或成分股 + stk_factor_pro 聚合 / idx_sw_member_all 展开"
+    related: [idx_sw_member_all, idx_sw_daily]
+  idx_sw_member_all:
+    domain: sector
+    asset_class: board
+    grain: 行业-成分股快照
+    primary_key: [l3_code, ts_code]
+    date_column: null
+    freshness_sla_days: 90
+    use: 申万行业成分股全量快照（l1/l2/l3_code + in_date/out_date/is_new），行业→个股展开入口
+    related: [idx_sw_classify, idx_sw_daily]
+  idx_sw_daily:
+    domain: sector
+    asset_class: board
+    grain: 行业-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    valuation: true
+    use: 申万行业日线（点位/成交额/pe/pb/市值）
+    caveats: ["涨跌幅列名仍是 pct_change（本表未改名，与其余 idx_* 的 pct_chg 不同）", "列注释未登记，单位按 Tushare sw_daily 口径，引用前核实"]
+    related: [idx_sw_classify, idx_sw_member_all]
+  idx_ci_daily:
+    domain: sector
+    asset_class: board
+    grain: 行业-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 中信行业指数日行情
+    units: {pct_chg: 百分比, vol: 万股, amount: 万元}
+    caveats: ["vol 单位是万股（与股票日线的手不同）；点位列为无量纲指数点"]
+    related: [idx_sw_daily]
+
+  # ================= index 指数（11） =================
   idx_info:
-    domain: basic
+    domain: index
     asset_class: index
     grain: 全量快照
     primary_key: [ts_code]
@@ -403,7 +590,69 @@ tables:
     examples:
       - "SELECT ts_code, name FROM idx_info WHERE name LIKE '%科创50%' AND ts_code LIKE '%.SH'"
     related: [idx_factor_pro, idx_weight]
-
+  idx_daily_ts:
+    domain: index
+    asset_class: index
+    grain: 标的-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 指数日线（Tushare index_daily，3261 万行）
+    units: {vol: 手, amount: 千元}
+    caveats: ["列注释未登记，单位按 Tushare index_daily 口径（vol 手、amount 千元）"]
+    related: [idx_factor_pro, idx_info]
+  idx_daily_dc:
+    domain: index
+    asset_class: board
+    grain: 标的-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 东方财富板块指数日行情（概念/行业/地域板块，BK 代码）
+    caveats:
+      - "只含 BK* 板块代码，不含 000300.SH 等标准指数；标准指数查 idx_factor_pro"
+      - "涨跌幅列名已改为 pct_chg（旧 pct_change 废弃）"
+    related: [idx_quote_dc, idx_dc_concept]
+  idx_quote_dc:
+    domain: index
+    asset_class: board
+    grain: 标的-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 板块行情概览（领涨股、涨跌家数、总市值）
+    caveats: ["只含 BK* 板块代码；涨跌幅列名已改为 pct_chg（旧 pct_change 废弃）"]
+    related: [idx_daily_dc]
+  idx_dailybasic:
+    domain: index
+    asset_class: index
+    grain: 标的-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    valuation: true
+    use: 指数估值（pe/pe_ttm/pb/换手率），固定 15 个指数宇宙
+    caveats:
+      - "仅覆盖固定 15 个指数宇宙，不是全指数；查询前先确认该代码存在且水位在 SLA 内"
+      - "total_mv/float_mv 市值单位未登记（comments.yaml 未覆盖），引用前核实"
+    examples:
+      - "SELECT trade_date, pe_ttm, pb FROM idx_dailybasic WHERE ts_code='000300.SH' ORDER BY trade_date DESC LIMIT 5"
+    related: [idx_factor_pro, idx_info]
+  idx_factor_pro:
+    domain: index
+    asset_class: index
+    grain: 标的-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    authoritative: true
+    use: 指数日行情 + 80+ 技术指标（89 列，含 000300.SH / 000688.SH 等指数代码）
+    caveats:
+      - "只含价格与技术因子，没有任何 pe/pb 列；指数估值查 idx_dailybasic"
+      - "涨跌幅列名已改为 pct_chg（旧 pct_change 废弃）"
+    examples:
+      - "SELECT trade_date, close, pct_chg FROM idx_factor_pro WHERE ts_code='000688.SH' ORDER BY trade_date DESC LIMIT 20"
+    related: [idx_info, idx_weight, idx_dailybasic]
   idx_weight:
     domain: index
     asset_class: index
@@ -411,146 +660,130 @@ tables:
     primary_key: [index_code, con_code, trade_date]
     date_column: trade_date
     freshness_sla_days: 30
-    use: 指数成分与权重（月度快照），指数→成分股展开
+    use: 指数成分与权重（index_code 驱动），指数→成分股展开
     caveats:
-      - "trade_date 为 String（YYYYMMDD）"
-      - "每个快照只含部分成分（2026-10-29 实测：000688.SH 最新快照 19 只、权重和 77.6%），不是全成分；加权计算必须披露覆盖率"
-      - "1.08 亿行，必须带 index_code + trade_date 过滤"
+      - "2026-12 起 API 强制 index_code（I12）；股票指数权重仅月末发布（如 20261130 约 300 行/指数），CSI H 系（债券/策略）仍日频"
+      - "trade_date 为 String（YYYYMMDD），过滤需 toDate()"
+      - "1.1 亿行，必须带 index_code + trade_date 过滤；加权计算必须披露覆盖率"
     examples:
       - "SELECT con_code, weight FROM idx_weight WHERE index_code='000688.SH' AND trade_date=(SELECT max(trade_date) FROM idx_weight WHERE index_code='000688.SH')"
     related: [idx_info, stk_factor_pro]
-
-  idx_member_daily:
+  idx_global:
     domain: index
     asset_class: index
-    grain: 交易日-成分股
-    primary_key: [ts_code, con_code, trade_date]
+    grain: 标的-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
     freshness_sla_days: 1
-    use: 指数成分股每日快照（3167 万行），回溯历史成分
-    caveats: ["只记录成员关系，无权重；权重查 idx_weight"]
-    related: [idx_weight, idx_info]
+    use: 国际主要指数行情（index_global）
+    units: {pct_chg: 百分比, swing: 百分比}
+    caveats: ["点位列为无量纲指数点；vol 列注释 needs_review"]
+    related: [idx_factor_pro]
+  idx_daily_info:
+    domain: index
+    asset_class: market
+    grain: 交易日-交易所
+    primary_key: [trade_date, ts_code]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 沪深市场每日交易统计（按交易所，daily_info）
+    units: {amount: 亿元, total_mv: 亿元, float_mv: 亿元, vol: 亿股, total_share: 亿股, com_count: 只, trans_count: 万笔, pe: 比值, tr: 百分比}
+    caveats: ["ts_code 为交易所/市场代码；成交额亿元、成交量亿股（与个股日线不同）"]
+    related: [idx_sz_daily_info, trade_calendar]
+  idx_sz_daily_info:
+    domain: index
+    asset_class: market
+    grain: 交易日-市场
+    primary_key: [trade_date, ts_code]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 深圳市场每日交易情况（sz_daily_info）
+    caveats: ["amount/vol/total_mv/float_mv 等多列注释 needs_review，单位未登记，引用前核实"]
+    related: [idx_daily_info]
+  idx_anns:
+    domain: index
+    asset_class: index
+    grain: 公告日-标题
+    primary_key: [ann_date, title]
+    date_column: ann_date
+    freshness_sla_days: 14
+    use: 指数公司公告（文本）
+    related: [idx_info]
 
-  idx_daily_dc:
-    domain: quote
-    asset_class: board
-    grain: 标的-交易日
-    primary_key: [ts_code, trade_date]
-    use: 东方财富板块指数日行情（概念/行业/地域板块，BK 代码）
-    caveats:
-      - "只含 BK* 板块代码，不含 000300.SH 等标准指数；标准指数查 idx_factor_pro"
-      - "涨跌幅列名是 pct_change"
-    related: [idx_quote_dc]
-
-  idx_quote_dc:
-    domain: quote
-    asset_class: board
-    grain: 标的-交易日
-    primary_key: [ts_code, trade_date]
-    use: 板块行情概览（领涨股、涨跌家数、总市值）
-    caveats: ["只含 BK* 板块代码；涨跌幅列名是 pct_change"]
-    related: [idx_daily_dc]
-
-  idx_sw_classify:
-    domain: basic
-    asset_class: board
-    grain: 行业层级字典
-    primary_key: [index_code]
-    date_column: null
-    freshness_sla_days: 90
-    use: 申万行业分类字典（L1/L2/L3 层级与代码）
-    caveats:
-      - "纯分类维表：没有日期列、没有涨跌幅列，不能用来算行业涨幅"
-      - "行业行情请用成分股 + stk_factor_pro 聚合，或 idx_sw_member_all 展开"
-    related: [idx_sw_member_all]
-
-  idx_sw_member_all:
-    domain: basic
-    asset_class: board
-    grain: 行业-成分股快照
-    primary_key: [l3_code, ts_code]
-    date_column: null
-    freshness_sla_days: 90
-    use: 申万行业成分股全量快照，行业→个股展开的正确入口
-    related: [idx_sw_classify]
-
-  # ---------------- 财务 ----------------
-  fin_balance:
-    domain: finance
-    grain: 标的-报告期
-    primary_key: [ts_code, end_date]
-    date_column: end_date
-    freshness_sla_days: 120
-    use: 资产负债表（158 列）
-    caveats: ["报告期维度；ann_date 是披露日，end_date 是报告期末，别混用"]
-    related: [fin_income, fin_cashflow, fin_indicator]
-
+  # ================= finance 财务报表与披露（12） =================
   fin_income:
     domain: finance
     grain: 标的-报告期
     primary_key: [ts_code, end_date]
-    date_column: end_date
+    date_column: ann_date
     freshness_sla_days: 120
     use: 利润表（营收、净利润、EPS）
-    related: [fin_balance, fin_indicator]
-
+    caveats: ["报告期维度；ann_date 是披露日，end_date 是报告期末，别混用", "列注释未登记，金额单位按 Tushare 财报口径（元）"]
+    related: [fin_balance, fin_cashflow, fin_indicator]
+  fin_balance:
+    domain: finance
+    grain: 标的-报告期
+    primary_key: [ts_code, end_date]
+    date_column: ann_date
+    freshness_sla_days: 120
+    use: 资产负债表（158 列）
+    caveats: ["报告期维度；ann_date 是披露日，end_date 是报告期末，别混用", "列注释未登记，金额单位按 Tushare 财报口径（元）"]
+    related: [fin_income, fin_cashflow, fin_indicator]
   fin_cashflow:
     domain: finance
     grain: 标的-报告期
     primary_key: [ts_code, end_date]
-    date_column: end_date
+    date_column: ann_date
     freshness_sla_days: 120
     use: 现金流量表（经营/投资/筹资）
+    caveats: ["列注释未登记，金额单位按 Tushare 财报口径（元）"]
     related: [fin_balance, fin_income]
-
   fin_indicator:
     domain: finance
     grain: 标的-报告期
     primary_key: [ts_code, end_date]
-    date_column: end_date
+    date_column: ann_date
     freshness_sla_days: 120
     use: 财务指标（ROE/ROA/毛利率/资产负债率/每股指标），做筛选最常用
-    units: {roe: 百分比, grossprofit_margin: 百分比}
-    caveats: ["同名指标有多个口径（roe / roe_waa / roe_dt），先看列注释再选"]
+    units: {roe: 百分比, grossprofit_margin: 百分比, netprofit_margin: 百分比, debt_to_assets: 百分比, eps: 元/股}
+    caveats: ["同名指标有多个口径（roe / roe_waa / roe_dt），先看列注释再选", "百分比类为百分值（12.5=12.5%）；latest-revision-wins"]
     related: [fin_income, fin_balance]
-
   fin_express:
     domain: finance
     grain: 标的-报告期
     primary_key: [ts_code, end_date]
-    date_column: end_date
+    date_column: ann_date
     freshness_sla_days: 120
     use: 业绩快报（早于正式财报）
+    caveats: ["列注释未登记，金额单位按 Tushare 财报口径（元）"]
     related: [fin_income]
-
   fin_forecast:
     domain: finance
     grain: 标的-报告期
     primary_key: [ts_code, end_date]
-    date_column: end_date
+    date_column: ann_date
     freshness_sla_days: 120
     use: 业绩预告（预增/预减/扭亏类型与幅度）
-    caveats: ["end_date 可能是未来报告期，做「已披露」筛选要加 ann_date <= today()"]
+    caveats: ["end_date 可能是未来报告期，做「已披露」筛选要加 ann_date <= today()", "列注释未登记，金额单位按 Tushare 财报口径（元）"]
     related: [fin_express, fin_income]
-
   fin_audit:
     domain: finance
     grain: 标的-报告期
     primary_key: [ts_code, end_date]
-    date_column: end_date
-    freshness_sla_days: 365
+    date_column: ann_date
+    freshness_sla_days: 200
     use: 审计意见类型（标准无保留/保留/无法表示等）
-    caveats: ["2025-07 后停更，先看水位"]
+    caveats: ["ts_code 驱动，周日影子表刷新，不进日更；列注释未登记"]
     related: [fin_income]
-
   fin_disclosure_date:
     domain: finance
     grain: 标的-报告期
     primary_key: [ts_code, end_date]
-    date_column: end_date
-    freshness_sla_days: 120
+    date_column: ann_date
+    freshness_sla_days: 90
     use: 财报预约披露日期与实际披露日期
+    caveats: ["季度性批量发布（非日更），SLA 90；ann_date 是披露日，end_date 是报告期末"]
     related: [fin_income]
-
   fin_mainbz:
     domain: finance
     grain: 标的-报告期-业务
@@ -558,45 +791,660 @@ tables:
     date_column: end_date
     freshness_sla_days: 365
     use: 主营业务构成（分产品/分地区收入与毛利率）
-    caveats: ["end_date 为 String（YYYYMMDD）；149 万行，按 ts_code 过滤"]
+    caveats: ["end_date 为 String（YYYYMMDD）；82 万行，按 ts_code 过滤；列注释未登记"]
     related: [fin_income]
-
   fin_top10_holders:
     domain: finance
     grain: 标的-报告期-股东
     primary_key: [ts_code, end_date, holder_name]
-    date_column: end_date
+    date_column: ann_date
     freshness_sla_days: 120
     use: 前十大股东持股
     related: [fin_top10_float_holders, stk_holdernumber]
-
   fin_top10_float_holders:
     domain: finance
     grain: 标的-报告期-股东
     primary_key: [ts_code, end_date, holder_name]
-    date_column: end_date
+    date_column: ann_date
     freshness_sla_days: 120
     use: 前十大流通股东持股
     related: [fin_top10_holders]
+  fin_report_rc:
+    domain: finance
+    grain: 标的-研报日-机构-季度
+    primary_key: [ts_code, report_date, org_name, quarter, report_title]
+    date_column: report_date
+    freshness_sla_days: 2
+    use: 券商盈利预测（研报口径，report_date 维度）
+    units: {np: 万元, op_rt: 万元, op_pr: 万元, tp: 万元, eps: 元/股, pe: 比值, roe: 百分比}
+    caveats: ["预测金额万元（与财报元不同）；max_price/min_price 列注释 needs_review", "21:15/次日 9:15 两次更新，07:00 catchup 兜底"]
+    related: [fin_indicator, fin_forecast]
 
-  # ---------------- 基金 / ETF ----------------
+  # ================= holder 股东与股权（14） =================
+  stk_holdernumber:
+    domain: holder
+    grain: 标的-公告期
+    primary_key: [ts_code, end_date]
+    date_column: ann_date
+    freshness_sla_days: 30
+    use: 股东户数与户均持股，判断筹码集中度变化
+    caveats: ["ann_date/end_date 为 String；历史数据含非法日期哨兵值，过滤时先 toDateOrNull"]
+    related: [stk_holdertrade]
+  stk_holdertrade:
+    domain: holder
+    grain: 标的-公告-股东
+    primary_key: [ts_code, ann_date, holder_name]
+    date_column: ann_date
+    freshness_sla_days: 30
+    use: 股东/高管增减持（方向、股数、均价、占比）
+    caveats: ["ann_date 为 String；change_vol 股、avg_price 元（列注释未登记）"]
+    related: [stk_holdernumber]
+  stk_pledge_detail:
+    domain: holder
+    grain: 标的-公告-质押笔
+    primary_key: [ts_code, ann_date, pledgor]
+    date_column: ann_date
+    freshness_sla_days: 30
+    use: 股权质押逐笔明细（质押方、质权方、数量）
+    caveats: ["日期列为 String，含 99990101 哨兵值，必须过滤；pledge_amount 股（列注释未登记）"]
+    related: [stk_pledge_stat]
+  stk_pledge_stat:
+    domain: holder
+    grain: 标的-统计期
+    primary_key: [ts_code, end_date]
+    date_column: end_date
+    freshness_sla_days: 30
+    use: 股权质押比例与质押次数（中登周频）
+    caveats: ["end_date 为 String；中登按周披露（end_date 为周五），不能按日回补"]
+    related: [stk_pledge_detail]
+  stk_repurchase:
+    domain: holder
+    grain: 标的-公告
+    primary_key: [ts_code, ann_date]
+    date_column: ann_date
+    freshness_sla_days: 30
+    use: 股份回购进度（预案/实施/完成）与回购数量金额
+    caveats: ["vol 股、amount 元（列注释未登记）"]
+    related: [stk_info]
+  stk_share_float:
+    domain: holder
+    grain: 标的-解禁日
+    primary_key: [ts_code, ann_date]
+    date_column: ann_date
+    freshness_sla_days: 30
+    use: 限售股解禁（解禁数量、占比、股东类型），判断供给冲击
+    caveats: ["ann_date 为 String；float_share 股（列注释未登记）"]
+    related: [stk_info]
+  stk_dividend:
+    domain: holder
+    grain: 标的-除权除息日
+    primary_key: [ts_code, end_date]
+    date_column: end_date
+    freshness_sla_days: 30
+    use: 分红送股方案与除权除息日，复权因子校验的辅助表
+    caveats: ["end_date 为 String（YYYYMMDD）；列注释未登记"]
+    related: [stk_factor_pro, stk_adj_factor]
+  stk_seasoned:
+    domain: holder
+    grain: 标的-公告
+    primary_key: [ts_code, ann_date]
+    date_column: ann_date
+    freshness_sla_days: 14
+    use: 股票增发（69 列宽表）
+    units: {fo_price_act: 元, fo_raise_total_act: 元, fo_vol_act: 股, fo_price_ratio: 百分比}
+    caveats: ["增发价格元、数量股、比例百分比；按 ann_date 增量"]
+    related: [stk_share_float, stk_info]
+  stk_rewards:
+    domain: holder
+    grain: 标的-公告-激励对象
+    primary_key: [ts_code, ann_date, name]
+    date_column: ann_date
+    freshness_sla_days: 30
+    use: 管理层薪酬与持股（reward 薪酬、hold_vol 持股）
+    caveats: ["ann_date 为 String；薪酬元（列注释未登记）；ts_code 驱动周日影子刷新"]
+    related: [stk_managers]
+  stk_managers:
+    domain: holder
+    grain: 标的-任职期
+    primary_key: [ts_code, ann_date, name]
+    date_column: ann_date
+    freshness_sla_days: 30
+    use: 董监高人员名录与任职（性别/学历/职务/任期）
+    caveats: ["ann_date 为 String；列注释未登记"]
+    related: [stk_company, stk_rewards]
+  stk_surv:
+    domain: holder
+    grain: 标的-调研活动
+    primary_key: [ts_code, surv_date]
+    date_column: null
+    freshness_sla_days: 30
+    use: 机构调研记录（参与机构、调研日期、接待人员/方式）
+    caveats: ["surv_date 即调研日；同一标的同日可有多条（不同接待机构），pk 仅 ts_code+surv_date 会聚合成一行需注意"]
+    related: [stk_info]
+  stk_alert:
+    domain: holder
+    grain: 标的-提示期-类型
+    primary_key: [ts_code, start_date, end_date, type]
+    date_column: start_date
+    freshness_sla_days: 14
+    use: 交易所重点提示证券（start_date 维度）
+    caveats: ["API 返回当日有效提示，引擎按 start_date 过滤入库；pk 含 end_date/type"]
+    related: [stk_shock, stk_high_shock]
+  stk_shock:
+    domain: holder
+    grain: 标的-交易日-原因
+    primary_key: [ts_code, trade_date, reason]
+    date_column: trade_date
+    freshness_sla_days: 7
+    use: 个股异常波动（2026 年新接口，20260601 起有数据）
+    caveats: ["pk 含 reason；事件型，稀疏"]
+    related: [stk_high_shock, stk_alert]
+  stk_high_shock:
+    domain: holder
+    grain: 标的-交易日-原因
+    primary_key: [ts_code, trade_date, reason]
+    date_column: trade_date
+    freshness_sla_days: 30
+    use: 个股严重异常波动（2026-12 新接口，稀疏事件）
+    caveats: ["20261201 起有数据；pk 含 reason；事件型，行数极少属正常"]
+    related: [stk_shock, stk_alert]
+
+  # ================= fund 基金与 ETF（14） =================
+  fund_info:
+    domain: fund
+    asset_class: fund
+    grain: 全量快照
+    primary_key: [ts_code]
+    date_column: null
+    freshness_sla_days: 30
+    use: 公募基金基础信息（fund_basic market=E 全量快照，名称/管理人/类型/基准）
+    related: [fund_daily, fund_nav]
   fund_daily:
     domain: fund
     asset_class: fund
     grain: 标的-交易日
     primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
     authoritative: true
-    use: ETF/LOF 日行情（2026-10-29 实测 2829 个基金代码），ETF 价格的唯一权威表
+    use: ETF/LOF 日行情，ETF 价格的唯一权威表
     units: {vol: 手, amount: 千元}
     caveats:
-      - "trade_date 是 String（YYYYMMDD），日期过滤必须 toDate(trade_date)"
-      - "只有价格，没有净值/IOPV/份额/持仓/估值；净值查 get_fund_nav，持仓查 get_etf_holdings"
+      - "trade_date 现为 Date 类型（旧 String 已漂移），日期过滤统一 toDate(trade_date)"
+      - "只有价格；净值查 fund_nav，持仓查 fund_portfolio，份额查 fund_share/etf_share_size"
       - "列 COMMENT 未登记，单位按 Tushare fund_daily 口径"
     examples:
       - "SELECT trade_date, close, pct_chg FROM fund_daily WHERE ts_code='588000.SH' ORDER BY trade_date DESC LIMIT 20"
-    related: [idx_factor_pro, idx_info]
+    related: [fund_nav, fund_adj, idx_factor_pro]
+  fund_nav:
+    domain: fund
+    asset_class: fund
+    grain: 标的-净值日
+    primary_key: [ts_code, nav_date]
+    date_column: nav_date
+    freshness_sla_days: 1
+    use: 公募基金净值（nav_date 维度，含单位/累计/复权净值）
+    units: {unit_nav: 元, accum_nav: 元, adj_nav: 元, net_asset: 元}
+    caveats: ["日期列是 nav_date（不是 trade_date）；accum_div/update_flag 列注释 needs_review"]
+    related: [fund_daily, fund_info]
+  fund_share:
+    domain: fund
+    asset_class: fund
+    grain: 标的-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 基金份额规模（交易所基金日度）
+    units: {fd_share: 万份}
+    caveats: ["fund_type/market 列注释 needs_review"]
+    related: [etf_share_size, fund_daily]
+  fund_adj:
+    domain: fund
+    asset_class: fund
+    grain: 标的-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 基金/ETF 复权因子
+    units: {adj_factor: 无量纲}
+    related: [fund_daily, stk_adj_factor]
+  fund_div:
+    domain: fund
+    asset_class: fund
+    grain: 标的-公告-分红进程
+    primary_key: [ts_code, ann_date, div_proc]
+    date_column: ann_date
+    freshness_sla_days: 14
+    use: 基金分红
+    units: {div_cash: 元, ear_distr: 元, ear_amount: 元, base_unit: 万份}
+    caveats: ["pk 含 div_proc；按 ann_date 增量"]
+    related: [fund_nav, fund_info]
+  fund_portfolio:
+    domain: fund
+    asset_class: fund
+    grain: 标的-报告期-持仓标的
+    primary_key: [ts_code, end_date, symbol]
+    date_column: end_date
+    freshness_sla_days: 120
+    use: 基金持仓（报告期维度，单页 8000 需分页）
+    units: {mkv: 元, amount: 股}
+    caveats: ["stk_mkv_ratio/stk_float_ratio 列注释 needs_review；mkv 市值元、amount 持股数股"]
+    related: [fund_info, fund_nav]
+  fund_manager:
+    domain: fund
+    asset_class: fund
+    grain: 全量快照
+    primary_key: [ts_code, name, begin_date]
+    date_column: null
+    freshness_sla_days: 30
+    use: 基金经理全量快照（>5000 行需分页）
+    related: [fund_info, fund_company]
+  fund_company:
+    domain: fund
+    asset_class: fund
+    grain: 全量快照
+    primary_key: [name]
+    date_column: null
+    freshness_sla_days: 30
+    use: 基金管理人全量快照（接口无 ts_code 列，name 唯一）
+    caveats: ["pk 为 name；reg_capital 列注释 needs_review"]
+    related: [fund_info, fund_manager]
+  fund_benchmark:
+    domain: fund
+    asset_class: fund
+    grain: 全量快照
+    primary_key: [ts_code]
+    date_column: null
+    freshness_sla_days: 30
+    use: 基金业绩基准全量快照（mkt_idx_bmk）
+    related: [dim_etf_index_map, fund_info]
+  etf_basic:
+    domain: fund
+    asset_class: fund
+    grain: 全量快照
+    primary_key: [ts_code]
+    date_column: null
+    freshness_sla_days: 30
+    use: ETF 基本信息全量快照
+    caveats: ["mgt_fee 列注释 needs_review"]
+    related: [etf_index, fund_daily]
+  etf_index:
+    domain: fund
+    asset_class: fund
+    grain: 全量快照
+    primary_key: [ts_code]
+    date_column: null
+    freshness_sla_days: 30
+    use: ETF 跟踪指数全量快照（上游官方口径），与 dim_etf_index_map 互补
+    related: [dim_etf_index_map, etf_basic]
+  etf_share_size:
+    domain: fund
+    asset_class: fund
+    grain: 交易日-标的
+    primary_key: [trade_date, ts_code]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: ETF 份额规模（日度）
+    units: {total_share: 万份, total_size: 万元}
+    caveats: ["total_size 单位是万元（comments.yaml 权威），不要误读为亿元；total_share 万份"]
+    related: [fund_share, fund_daily]
+  dim_etf_index_map:
+    domain: fund
+    asset_class: fund
+    grain: ETF-指数映射
+    primary_key: [etf_code]
+    date_column: null
+    freshness_sla_days: 30
+    use: ETF→跟踪指数映射（seed：9 条已核验 + benchmark 文本匹配），ETF↔指数换算第一站
+    caveats: ["seed 维护，引擎不采集；confidence 标注匹配置信度，低置信需与 etf_index（上游官方）交叉核验"]
+    related: [etf_index, fund_benchmark]
 
-  # ---------------- 运维 ----------------
+  # ================= cb 可转债（7） =================
+  cb_basic:
+    domain: cb
+    asset_class: cb
+    grain: 全量快照
+    primary_key: [ts_code]
+    date_column: null
+    freshness_sla_days: 30
+    use: 可转债基础信息快照（票息/转股价条款），cb_rating/cb_top10_holders 的 universe
+    units: {coupon_rate: 百分比, add_rate: 百分比, issue_size: 元, remain_size: 元, pay_per_year: 次}
+    caveats: ["par/issue_price/first_conv_price/conv_price 列注释 needs_review，单位未登记需核实"]
+    related: [cb_daily, cb_rating]
+  cb_daily:
+    domain: cb
+    asset_class: cb
+    grain: 标的-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 可转债日线行情
+    units: {close: 元, pct_chg: 百分比, vol: 手, amount: 万元}
+    caveats: ["amount 万元（与股票日线千元不同）；价格元"]
+    related: [cb_basic, cb_issue]
+  cb_issue:
+    domain: cb
+    asset_class: cb
+    grain: 标的-公告
+    primary_key: [ts_code, ann_date]
+    date_column: ann_date
+    freshness_sla_days: 14
+    use: 可转债发行
+    units: {issue_size: 元, plan_issue_size: 元, onl_size: 张, offl_size: 张}
+    caveats: ["issue_price/shd_ration_price/shd_ration_ratio 列注释 needs_review；按 ann_date 增量"]
+    related: [cb_basic, cb_call]
+  cb_call:
+    domain: cb
+    asset_class: cb
+    grain: 标的-公告
+    primary_key: [ts_code, ann_date]
+    date_column: ann_date
+    freshness_sla_days: 14
+    use: 可转债赎回信息
+    units: {call_price: 元, call_price_tax: 元, call_vol: 张, call_amount: 万元}
+    caveats: ["按 ann_date 增量；call_amount 万元"]
+    related: [cb_basic, cb_issue]
+  cb_share:
+    domain: cb
+    asset_class: cb
+    grain: 标的-公告-报告期
+    primary_key: [ts_code, publish_date, end_date]
+    date_column: publish_date
+    freshness_sla_days: 14
+    use: 可转债转股结果
+    caveats: ["日期列 publish_date（实测=ann_date）；convert_price/convert_val/convert_vol/convert_ratio 等多列注释 needs_review，单位未登记"]
+    related: [cb_basic, cb_daily]
+  cb_rating:
+    domain: cb
+    asset_class: cb
+    grain: 标的-公告-评级机构
+    primary_key: [ts_code, ann_date, rating_com_name]
+    date_column: ann_date
+    freshness_sla_days: 30
+    use: 可转债评级（ts_code 驱动，universe=cb_basic，周日影子刷新）
+    caveats: ["ann_date 为 String；pk 含 rating_com_name"]
+    related: [cb_basic, cb_top10_holders]
+  cb_top10_holders:
+    domain: cb
+    asset_class: cb
+    grain: 标的-报告期-持有人
+    primary_key: [ts_code, end_date, holder_name]
+    date_column: end_date
+    freshness_sla_days: 200
+    use: 可转债十大持有人（ts_code 驱动，universe=cb_basic，报告期维度）
+    units: {hold_amount: 万张, hold_ratio: 百分比}
+    caveats: ["end_date 为 String（报告期）；pk 含 holder_name；持有量万张"]
+    related: [cb_basic, cb_rating]
+
+  # ================= macro 宏观（12） =================
+  macro_shibor:
+    domain: macro
+    asset_class: macro
+    grain: 日期
+    primary_key: [date]
+    date_column: date
+    freshness_sla_days: 1
+    use: Shibor 利率（date 维度）
+    units: {"on": 百分比, 1w: 百分比, 1m: 百分比, 1y: 百分比}
+    caveats: ["date 为 String（YYYYMMDD），过滤需 toDate()"]
+    related: [macro_shibor_quote, macro_lpr]
+  macro_shibor_quote:
+    domain: macro
+    asset_class: macro
+    grain: 日期-报价行
+    primary_key: [date, bank]
+    date_column: date
+    freshness_sla_days: 1
+    use: Shibor 报价行明细（date+bank）
+    units: {on_b: 百分比, on_a: 百分比, 1w_b: 百分比, 1w_a: 百分比}
+    caveats: ["date 为 String（YYYYMMDD）；pk 含 bank"]
+    related: [macro_shibor]
+  macro_lpr:
+    domain: macro
+    asset_class: macro
+    grain: 日期
+    primary_key: [date]
+    date_column: date
+    freshness_sla_days: 35
+    use: LPR 贷款基础利率（每月 20 日发布，平日为空属正常）
+    units: {1y: 百分比, 5y: 百分比}
+    caveats: ["date 为 String（YYYYMMDD）；月度发布，SLA 放宽到 35 天避免误判停更"]
+    related: [macro_shibor]
+  macro_hibor:
+    domain: macro
+    asset_class: macro
+    grain: 日期
+    primary_key: [date]
+    date_column: date
+    freshness_sla_days: 1
+    use: Hibor 利率（date 维度）
+    units: {"on": 百分比, 1m: 百分比, 3m: 百分比, 12m: 百分比}
+    caveats: ["date 为 String（YYYYMMDD）"]
+    related: [macro_shibor]
+  macro_wz_index:
+    domain: macro
+    asset_class: macro
+    grain: 日期
+    primary_key: [date]
+    date_column: date
+    freshness_sla_days: 1
+    use: 温州民间借贷利率（date 维度）
+    units: {comp_rate: 百分比, center_rate: 百分比, micro_rate: 百分比}
+    caveats: ["date 为 String（YYYYMMDD）"]
+    related: [macro_shibor]
+  macro_cn_gdp:
+    domain: macro
+    asset_class: macro
+    grain: 季度
+    primary_key: [quarter]
+    date_column: null
+    freshness_sla_days: 100
+    use: GDP 季度数据（全量快照）
+    units: {gdp: 亿元, pi: 亿元, si: 亿元, ti: 亿元, gdp_yoy: 百分比}
+    caveats: ["quarter 为季度键，无日期列；季度发布，SLA 放宽"]
+    related: [macro_cn_cpi, macro_cn_ppi]
+  macro_cn_cpi:
+    domain: macro
+    asset_class: macro
+    grain: 月
+    primary_key: [month]
+    date_column: null
+    freshness_sla_days: 40
+    use: CPI 月度数据（价格指数，同比口径）
+    units: {nt_yoy: 百分比, nt_mom: 百分比, town_yoy: 百分比, cnt_yoy: 百分比}
+    caveats: ["month 为月度键，无日期列；nt_val/nt_accu 等指数值列注释 needs_review"]
+    related: [macro_cn_ppi, macro_cn_gdp]
+  macro_cn_ppi:
+    domain: macro
+    asset_class: macro
+    grain: 月
+    primary_key: [month]
+    date_column: null
+    freshness_sla_days: 40
+    use: PPI 月度数据（价格指数，同比口径）
+    units: {ppi_yoy: 百分比, ppi_mp_yoy: 百分比, ppi_cg_yoy: 百分比}
+    caveats: ["month 为月度键，无日期列"]
+    related: [macro_cn_cpi, macro_cn_gdp]
+  macro_cn_m:
+    domain: macro
+    asset_class: macro
+    grain: 月
+    primary_key: [month]
+    date_column: null
+    freshness_sla_days: 40
+    use: 货币供应量月度（M0/M1/M2）
+    units: {m0: 亿元, m1: 亿元, m2: 亿元, m1_yoy: 百分比, m2_yoy: 百分比}
+    caveats: ["month 为月度键，无日期列；余额亿元"]
+    related: [macro_sf_month, macro_cn_gdp]
+  macro_sf_month:
+    domain: macro
+    asset_class: macro
+    grain: 月
+    primary_key: [month]
+    date_column: null
+    freshness_sla_days: 40
+    use: 社融增量月度
+    units: {inc_month: 亿元, inc_cumval: 亿元, stk_endval: 万亿元}
+    caveats: ["month 为月度键，无日期列；增量亿元、存量 stk_endval 万亿元（单位不同，注意）"]
+    related: [macro_cn_m]
+  macro_cn_pmi:
+    domain: macro
+    asset_class: macro
+    grain: 月
+    primary_key: [month]
+    date_column: null
+    freshness_sla_days: 40
+    use: PMI 月度（59 列）
+    caveats: ["month 为月度键，无日期列；PMI 各列为无量纲指数值（50 为荣枯线）"]
+    related: [macro_cn_gdp, macro_cn_cpi]
+  macro_slb_len:
+    domain: macro
+    asset_class: macro
+    grain: 交易日
+    primary_key: [trade_date]
+    date_column: trade_date
+    freshness_sla_days: 365
+    use: 转融资交易汇总（历史数据，已停更转 seed）
+    units: {ob: 亿元, auc_amount: 亿元, repo_amount: 亿元, repay_amount: 亿元, cb: 亿元}
+    caveats: ["上游停更于 2025-07-25，一次性历史导入后转 seed，不再日更；水位永久停在 2025-07-25，不是同步失败（见 R10）"]
+    related: [macro_shibor]
+
+  # ================= basic 标的基础信息（8） =================
+  stk_info:
+    domain: basic
+    asset_class: stock
+    grain: 全量快照
+    primary_key: [ts_code]
+    date_column: null
+    freshness_sla_days: 7
+    use: A 股股票基础信息（名称、行业、上市状态、实控人），代码↔名称解析的第一站
+    caveats: ["快照表，无交易日维度；历史名称变化查 stk_name_history"]
+    examples:
+      - "SELECT ts_code, name, industry FROM stk_info WHERE name LIKE '%宁德%'"
+    related: [stk_name_history, trade_calendar]
+  stk_company:
+    domain: basic
+    grain: 全量快照
+    primary_key: [ts_code]
+    date_column: null
+    freshness_sla_days: 30
+    use: 公司概况（注册地、上市日期、主营业务、法人）
+    related: [stk_info]
+  stk_name_history:
+    domain: basic
+    grain: 标的-报告期
+    primary_key: [ts_code, end_date]
+    date_column: end_date
+    freshness_sla_days: 30
+    use: 股票曾用名与变更原因，做名称模糊匹配前先确认不是旧名
+    caveats: ["end_date 为 String（YYYYMMDD），按日期过滤需 toDate()"]
+    related: [stk_info]
+  stk_bse_mapping:
+    domain: basic
+    asset_class: market
+    grain: 全量快照
+    primary_key: [o_code, n_code]
+    date_column: null
+    freshness_sla_days: 365
+    use: 北交所旧代码与新代码映射；查询北交所历史代码前先过这张表
+    related: [stk_info]
+  stk_new_share:
+    domain: basic
+    grain: 标的-发行
+    primary_key: [ts_code]
+    date_column: null
+    freshness_sla_days: 30
+    use: 新股发行信息（发行价、发行量、上市日）
+    related: [stk_info]
+  stk_st_daily:
+    domain: basic
+    grain: 标的-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: ST / *ST / 退市风险状态日历，做可交易池过滤
+    related: [stk_info, stk_limit]
+  stk_suspend:
+    domain: basic
+    grain: 标的-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 停复牌日历；回测遇停牌应跳过而不是按前收盘成交
+    related: [stk_factor_pro]
+  trade_calendar:
+    domain: basic
+    asset_class: market
+    grain: 全量快照
+    primary_key: [cal_date]
+    date_column: null
+    freshness_sla_days: 30
+    use: 交易日历（2000-2030），判断「最新应有交易日」「是否休市」的唯一依据
+    caveats:
+      - "cal_date/pretrade_date 为 YYYYMMDD 字符串"
+      - "不要用 max(trade_date) FROM 某行情表 推断今天是否该有数据；用本表 is_open=1"
+    examples:
+      - "SELECT max(cal_date) FROM trade_calendar WHERE is_open=1 AND cal_date < today()"
+    related: [table_sync_state]
+
+  # ================= cross 跨市场与筹码（6） =================
+  stk_ah_comparison:
+    domain: cross
+    grain: 标的-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: A/H 股比价（同一公司的 A 股与 H 股价格、溢价率）
+    caveats: ["涨跌幅列名为 pct_chg / hk_pct_chg；溢价率百分比（列注释未登记）"]
+    related: [stk_info]
+  stk_hk_hold:
+    domain: cross
+    grain: 标的-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 沪深股通持股（持股数量、占比）
+    caveats: ["code 为交易所侧代码，ts_code 为标准代码；列注释未登记"]
+    related: [stk_hm_list, stk_ccass_hold]
+  stk_ccass_hold:
+    domain: cross
+    grain: 标的-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 香港中央结算持股（CCASS，港股通托管口径）
+    caveats: ["列注释未登记；整行收敛 pk"]
+    related: [stk_hk_hold]
+  stk_block_trade:
+    domain: cross
+    grain: 成交笔-交易日
+    primary_key: [ts_code, trade_date, buyer, seller]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 大宗交易逐笔（成交价、成交量、溢价率、买卖营业部）
+    units: {price: 元, vol: 股, amount: 元}
+    caveats: ["列注释未登记，单位按生产目录（price 元、vol 股、amount 元）"]
+    related: [stk_factor_pro]
+  stk_cyq_chips:
+    domain: cross
+    grain: 标的-交易日-价格
+    primary_key: [ts_code, trade_date, price]
+    date_column: trade_date
+    freshness_sla_days: 8
+    use: 逐价位筹码占比（ts_code 驱动，15 天窗口限窗采集，周日影子刷新）
+    caveats: ["禁止无窗整段拉取；历史覆盖受窗口采集限制，不是全历史筹码；percent 为占比（列注释未登记）"]
+    related: [stk_cyq_perf]
+  stk_cyq_perf:
+    domain: cross
+    grain: 标的-交易日
+    primary_key: [ts_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 1
+    use: 筹码分布派生指标（获利比例、平均成本、90/70 成本区间与集中度）
+    caveats: ["无官方原始源，属派生量；成本分位列为价格（元，列注释未登记）"]
+    related: [stk_cyq_chips, stk_factor_pro]
+
+  # ================= ops 运维元数据（4） =================
   table_sync_state:
     domain: ops
     asset_class: market
@@ -611,7 +1459,6 @@ tables:
     examples:
       - "SELECT target_table, max(updated_at) FROM table_sync_state WHERE is_sync=0 GROUP BY target_table"
     related: [trade_calendar]
-
   schema_drift_log:
     domain: ops
     asset_class: market
@@ -620,4 +1467,27 @@ tables:
     date_column: null
     freshness_sla_days: 7
     use: 上游字段漂移记录（列增删改），解释「昨天还能查的列今天没了」
+    caveats: ["只记录列新增/源缺失，列类型原地变更不写日志（见 schema/clickhouse/README.md）"]
     related: [table_sync_state]
+  industry_prosperity_median:
+    domain: ops
+    asset_class: board
+    grain: 行业-交易日
+    primary_key: [l1_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 2
+    use: 申万一级行业景气度中位数（PIT 成分股最新披露 or_yoy/netprofit_yoy 中位数，管道自算）
+    units: {revenue_yoy_median: 百分比, profit_yoy_median: 百分比, sample_count: 只}
+    caveats: ["computed 派生量；fin_indicator latest-revision-wins，当日增量正确，历史回灌为近似值"]
+    related: [industry_congestion, idx_sw_member_all]
+  industry_congestion:
+    domain: ops
+    asset_class: board
+    grain: 行业-交易日
+    primary_key: [l1_code, trade_date]
+    date_column: trade_date
+    freshness_sla_days: 2
+    use: 申万一级行业拥挤度（成交金额占比 + 250 日滚动分位，管道自算）
+    units: {amount_share: 比值(0~1), amount_share_pctile_250: 比值(0~1)}
+    caveats: ["computed 派生量；amount_share 与分位均为 0~1 比值，不是百分比"]
+    related: [industry_prosperity_median, idx_sw_daily]

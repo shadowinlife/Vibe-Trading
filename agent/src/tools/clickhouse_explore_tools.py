@@ -61,7 +61,7 @@ class ChListTablesTool(BaseTool):
     name = "ch_list_tables"
     description = (
         "LIST the ClickHouse A-share warehouse catalog: every table in the "
-        "'ashare' database (56 tables, ~1279 columns) with its table-level "
+        "'ashare' database (139 tables, 2401 columns) with its table-level "
         "COMMENT (may be empty where no description is documented yet) and an "
         "optional row-count estimate. Read-only metadata; use "
         "ch_describe_table(table) to inspect one table's columns and sample "

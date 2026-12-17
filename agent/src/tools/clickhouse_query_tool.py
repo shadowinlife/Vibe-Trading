@@ -91,7 +91,7 @@ class ChQueryTool(BaseTool):
     name = "ch_query"
     description = (
         "EXECUTE a constrained read-only SELECT against the ClickHouse A-share "
-        "warehouse (database 'ashare', 56 tables). Safety model: connects only "
+        "warehouse (database 'ashare', 139 tables). Safety model: connects only "
         "with the dedicated read-only llm_role credentials "
         "(CLICKHOUSE_LLM_USER / CLICKHOUSE_LLM_PASSWORD — never the default "
         "user); the SQL must parse as a SINGLE plain SELECT — any DDL/DML "

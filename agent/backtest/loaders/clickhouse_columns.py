@@ -218,10 +218,11 @@ STK_FACTOR_PRO_COLUMNS: tuple[str, ...] = (
 )
 
 
-#: ``fund_daily`` (``schema/clickhouse/ashare__fund_daily.sql``).  It has a
-#: ``pct_chg`` column but ``idx_factor_pro`` spells the same field
-#: ``pct_change``, so neither is selected: the OHLCV contract stays independent
-#: of the percentage-column name.
+#: ``fund_daily`` (``schema/clickhouse/ashare__fund_daily.sql``).  Both it and
+#: ``idx_factor_pro`` spell the percentage column ``pct_chg`` (the production
+#: 139-table sync renamed ``idx_factor_pro``'s former ``pct_change``), but
+#: neither selects it: the OHLCV contract stays independent of the
+#: percentage-column name.
 FUND_DAILY_COLUMNS: tuple[str, ...] = (
     "ts_code",
     "trade_date",

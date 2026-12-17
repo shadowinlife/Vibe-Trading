@@ -182,7 +182,6 @@ def render_table_doc(
         parts += ["", f"## 相关表\n\n{links}"]
     parts += ["", render_columns(table)]
     return "\n".join(parts).rstrip() + "\n"
-    return "\n".join(parts)
 
 
 def render_index(metadata: dict[str, Any], catalog: dict[str, Any], asof: date) -> str:
@@ -217,12 +216,23 @@ def render_index(metadata: dict[str, Any], catalog: dict[str, Any], asof: date) 
         "| 你要查什么 | 用哪张表 |",
         "|---|---|",
         "| 个股日行情 / 估值 / 复权价 / 技术指标 | `stk_factor_pro` |",
-        "| ETF / LOF 日行情 | `fund_daily` |",
+        "| 每日估值（PE/PB/PS/股息率/换手/市值） | `stk_daily_basic` |",
+        "| 复权因子 | `stk_adj_factor`（基金用 `fund_adj`） |",
+        "| 周线 / 月线 | `stk_weekly` / `stk_monthly`（pct_chg 是原始小数，×100 得 %） |",
+        "| ETF / LOF 日行情 | `fund_daily`；净值 `fund_nav`、持仓 `fund_portfolio` |",
         "| 指数日行情 / 技术指标 | `idx_factor_pro` |",
-        "| 指数估值（PE/PB） | `idx_dailybasic`（仅 12 个代码且已停更，先读 RULES R3） |",
-        "| 指数成分与权重 | `idx_weight`（月度快照，非全成分） |",
+        "| 指数估值（PE/PB） | `idx_dailybasic`（固定 15 指数宇宙，先读 RULES R3） |",
+        "| 指数成分与权重 | `idx_weight`（index_code 驱动，股票指数权重仅月末发布） |",
         "| 板块行情（BK 代码） | `idx_daily_dc` / `idx_quote_dc` |",
+        "| 个股资金流（东财/同花顺） | `stk_moneyflow_dc` / `stk_moneyflow_ths`（金额万元） |",
+        "| 板块资金流 | `stk_moneyflow_ind_dc`（元）/ `stk_moneyflow_ind_ths` / `stk_moneyflow_cnt_ths`（亿元） |",
+        "| 北向/南向资金 | `stk_moneyflow_hsgt`（百万元，2024-08-19 起成交额语义） |",
+        "| 两融 | `stk_margin`（个股，元）/ `stk_margin_mkt_d`（市场，亿元） |",
+        "| 龙虎榜 / 打板连板 | `stk_top_list` / `stk_limit_list_ths` / `stk_limit_step` |",
+        "| 可转债 | `cb_daily`（行情）/ `cb_basic`（条款） |",
+        "| 宏观利率 | `macro_shibor` / `macro_lpr`（LPR 每月 20 日发布） |",
         "| 个股基础信息 / 代码解析 | `stk_info`；指数用 `idx_info` |",
+        "| ETF→跟踪指数 | `dim_etf_index_map` / `etf_index` |",
         "| 交易日历 / 应有最新交易日 | `trade_calendar` |",
         "| 同步失败 / 是否脱管 | `table_sync_state` |",
         "",
