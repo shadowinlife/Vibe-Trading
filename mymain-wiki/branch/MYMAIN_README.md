@@ -4,7 +4,7 @@ description: mymain 分支每次对齐/发布的 changelog——上游基线、�
 type: reference
 status: active
 created: 2026-08-11
-updated: 2026-12-14
+updated: 2026-12-18
 tags: [branch, release, changelog]
 related: [MYMAIN_DIVERGENCE.md]
 ---
@@ -33,6 +33,18 @@ related: [MYMAIN_DIVERGENCE.md]
   「发布 commit」字段，即可随时 `git diff <sha>` 追溯任意历史版本。
 
 ## 发布记录（新 → 旧）
+
+---
+
+### 上游对齐 9755ac94c（Paper 日频账本重构 + Research Desk + 调度收拢）· 2026-12-18 — 无镜像交付
+
+- **发布 commit**：merge `55020e350`（`Merge upstream main into mymain (9aeed407c..9755ac94c, +279 commits)`）+ 独立 docs commit；回退点 `backup/mymain-20261218`（=`69caf0f7b`）。独立 worktree `mymain-align-20261218` 直合，不重写历史，普通推送 fork/mymain（force-push 保护未放开）；`release/mymain` 移动 tag 本轮不移动（无镜像交付）
+- **基线**：上游 `9aeed407c` → `9755ac94c`（**+279 commit / 270 非 merge**）。上游主题：Paper 日频账本原生重构（`tools/paper_trade/` 整目录 → `src/paper/matching/` + 日频 ledger/service）、Research Desk 子系统（swarm→run_store/desk）、research_artifacts+strategy_store→projects 收拢、调度器统一、memory 围绕用户规则/投资论题重建（VT_MEMORY* 开关移除）、options/IV surface、CLI 收拢
+- **核心迭代**：138 冲突路径（历轮最大）按「上游机制优先 + 本地纯增量重放」解决；F15 pt-v2.0 组合栈重新接缝到上游新 paper 面（portfolio 70 模块重挂 matching/、mode 门落 simulation、reconcile dispatch 接受双工具名、oneOf 发布迁 PaperTradeTool.parameters.simulation、不新增工具 invariant 保持）；memory 旧栈/strategy_store/strategy_discovery 恢复与上游新 store/projects 共存（MemoryStore migrate 守卫）；runner progress threading + auto fail-closed、scheduled_routes 非缓存 store accessor、ALLOWED_STRATEGY_TOOLS 映射、metric_keys 补 L1 benchmark 键、8 工具 catalog_summary、desk_ab evals 引用修复（消除全量挂起）；golden 重钉（pt-rules-v6 fingerprint + 工具名，算术逐字不变）
+- **计数（运行时实测）**：MCP **OFF=88 / ON=93**、keyless agent tools **111**、bundled skills **87**、sources **26**、brokers **20**、presets **31**（Desk）、alphas **478**、engines **13**、quantlib **313**
+- **验证**：memory 旧栈 **409/3** + 新栈 **95**、ClickHouse **171/11**、schema/semantic/comments/env 门禁 **exit 0**、README/manifest pin **122**、前端 **84** + tsc exit 0、F15 portfolio **512/8**、paper_trade 非 portfolio **836/8**、冲突相关聚焦 **5335/22**（22 全为既有债务）；全量 **30344 passed / 97 failed / 345 skipped**（38m09s），97 全数归因**零未归因新增回归**（12 随本轮修复，余 85 = 37 环境性 + 4 D5 + 29 D7 + 8 D8 新增 + 2 D6 + 5 上游重构集成张力）
+- **债务**：**D8** 登记（上游 validate_sessions/wall-clock 正确性门 vs 本地最小夹具，8 项 + 5 上游重构张力）；**D6** 增量（F15 oneOf 发布超上游 catalog 单定义/总量 token 上限，上游化前置需压缩）
+- **未做**：镜像未重建（沿用 v3.24.4-semantic-layer-139-20261217）；F15 上游 PR #2223/#2336/#2337/#2338 仍 OPEN
 
 ---
 
