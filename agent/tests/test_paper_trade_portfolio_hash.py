@@ -16,17 +16,17 @@ from typing import Literal
 
 import pytest
 
-from src.tools.paper_trade.portfolio.data import (BucketMarketData, CalendarCoverage, DataSnapshot,
+from src.paper.matching.portfolio.data import (BucketMarketData, CalendarCoverage, DataSnapshot,
     PreparedBucketData, PriceBar, PriorMark, prepare_portfolio_data)
-from src.tools.paper_trade.portfolio.hash import (PortfolioDataHashes, PortfolioHashInput,
+from src.paper.matching.portfolio.hash import (PortfolioDataHashes, PortfolioHashInput,
     compute_portfolio_hashes, document_canonical_bytes, document_hash, execution_canonical_bytes,
     plan_canonical_bytes, planning_canonical_bytes)
-from src.tools.paper_trade.portfolio.models import (FxConversion, FxSnapshot, JsonObject, MarketSession,
+from src.paper.matching.portfolio.models import (FxConversion, FxSnapshot, JsonObject, MarketSession,
     PortfolioBucket, PortfolioHashes, PortfolioOrder, PortfolioPosition, PortfolioRequest, PortfolioState)
-from src.tools.paper_trade.portfolio.numeric import parse_effective_fee_model
-from src.tools.paper_trade.portfolio.schema import PortfolioRequestError
-from src.tools.paper_trade.portfolio.sessions import resolve_portfolio_sessions
-from src.tools.paper_trade.state_hash import engine_fingerprint
+from src.paper.matching.portfolio.numeric import parse_effective_fee_model
+from src.paper.matching.portfolio.schema import PortfolioRequestError
+from src.paper.matching.portfolio.sessions import resolve_portfolio_sessions
+from src.paper.matching.state_hash import engine_fingerprint
 
 AS_OF = datetime(2026, 1, 5, 18, tzinfo=timezone.utc)
 DAY = date(2026, 1, 5)

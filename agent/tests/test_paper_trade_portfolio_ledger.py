@@ -8,13 +8,13 @@ from decimal import Decimal
 
 import pytest
 
-from src.tools.paper_trade.portfolio.fx import (
+from src.paper.matching.portfolio.fx import (
     FxConversionEvent,
     FxConversionPlan,
     FxRateBook,
     plan_conversions,
 )
-from src.tools.paper_trade.portfolio.ledger import (
+from src.paper.matching.portfolio.ledger import (
     BucketLedger,
     CashMovement,
     ConversionReplay,
@@ -24,7 +24,7 @@ from src.tools.paper_trade.portfolio.ledger import (
     apply_conversions,
     value_ledger,
 )
-from src.tools.paper_trade.portfolio.models import (
+from src.paper.matching.portfolio.models import (
     Currency,
     FxConversion,
     FxSnapshot,
@@ -34,7 +34,7 @@ from src.tools.paper_trade.portfolio.models import (
     PortfolioRequest,
     PortfolioState,
 )
-from src.tools.paper_trade.portfolio.schema import PortfolioRequestError
+from src.paper.matching.portfolio.schema import PortfolioRequestError
 
 AS_OF = datetime(2026, 1, 5, 18, tzinfo=timezone.utc)
 VALUATION = datetime(2026, 1, 5, 19, tzinfo=timezone.utc)

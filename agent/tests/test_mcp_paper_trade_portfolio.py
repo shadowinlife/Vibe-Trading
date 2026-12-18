@@ -1,17 +1,21 @@
-"""Task 17 gate: one MCP ``paper_trade_step`` with branch-aware arguments.
+"""F15 gate: the unified MCP ``paper_trade`` dispatcher carries both branches.
 
-The hand-written wrapper is replaced by a specialized ``FunctionTool`` that
-publishes ``PaperTradeStepTool.parameters`` (the legacy/portfolio ``oneOf``)
-and selects the branch from the raw ``mode`` value. These tests pin:
+Upstream retired the specialized ``paper_trade_step`` FunctionTool. The live
+MCP surface is ``paper_trade(action, params)`` dispatching to ``PaperTradeTool``;
+simulate payloads ride ``params={"simulation": ...}`` and the service rewrites
+the receipt's tool name to ``paper_trade``. The legacy/portfolio ``oneOf`` is
+published on the agent tool's ``simulation`` parameter
+(``PaperTradeTool.parameters["properties"]["simulation"]``). These tests pin:
 
-* the catalogue: exactly one ``paper_trade_step``, the oneOf schema, and an
-  unchanged total tool count;
+* the catalogue: exactly one ``paper_trade`` dispatcher (no ``paper_trade_step``
+  or ``paper_trade_reconcile``), the published simulation oneOf, and the live
+  tool count;
 * happy paths: valid legacy and portfolio calls return their own documents,
-  with portfolio needing none of the legacy arguments and both accepting
-  JSON-string containers;
-* failures: missing branch-required arguments and undeclared keys fail
-  deterministically, while an invalid mode returns the in-band
-  ``INVALID_REQUEST`` envelope from the same core.
+  with portfolio needing none of the legacy arguments;
+* failures: missing branch-required arguments and malformed containers stay
+  in-band ``INVALID_REQUEST`` before any matcher runs, undeclared top-level
+  params are refused by the ``PaperAction`` boundary before the core runs, and
+  an invalid mode returns the in-band envelope from the same core.
 
 Market data is always fake; nothing here reaches a broker or a network.
 """
@@ -32,20 +36,17 @@ from typing import Any
 
 import pandas as pd
 import pytest
-from fastmcp.exceptions import ToolError
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 AGENT_DIR = REPO_ROOT / "agent"
 if str(AGENT_DIR) not in sys.path:
     sys.path.insert(0, str(AGENT_DIR))
 
-# Baseline before task 17: replacing the hand-written wrapper with a mirrored
-# registration must not add or remove a tool. After the mymain merge the live
-# catalogue is the union of the 86 upstream tools and 12 mymain-local tools
-# (scheduled_research, promote/evaluate/schedule_strategy, the five schedule
-# managers, and the ch_* semantic layer); test_readme_counts independently
-# pins this same count against the runtime list_tools() set.
-EXPECTED_MCP_TOOL_COUNT = 98
+# After the upstream merge the live catalogue is the unified paper surface
+# (paper_trade + paper_account replace paper_trade_step + paper_trade_reconcile);
+# mcp_server.py's docstring independently pins this same count ("Surfaces 88
+# tools"), and test_readme_counts checks it against the runtime list_tools() set.
+EXPECTED_MCP_TOOL_COUNT = 88
 
 _DAY = "2026-11-13"
 _PRIOR = "2026-11-12"
@@ -166,11 +167,15 @@ def _offline_run(real_step, payload: Any, **kwargs: Any) -> str:
 
 
 def _install_offline_core() -> None:
-    """Patch the tool module's entry point with the offline core wrapper."""
-    from src.tools.paper_trade import tool as tool_module
+    """Patch the simulation module's entry point with the offline core wrapper.
 
-    real_step = tool_module.run_paper_trade_step
-    tool_module.run_paper_trade_step = lambda payload, **kwargs: _offline_run(
+    ``src.paper.service.write`` imports ``simulate`` from the module at call
+    time, so replacing the module attribute intercepts every surface.
+    """
+    from src.paper.matching import simulation as tool_module
+
+    real_step = tool_module.simulate
+    tool_module.simulate = lambda payload, **kwargs: _offline_run(
         real_step, payload, **kwargs
     )
 
@@ -201,68 +206,80 @@ def _text(result: Any) -> str:
     return content[0].text if content else str(result)
 
 
-def _call(mcp_server, arguments: dict[str, Any]) -> str:
-    return _text(asyncio.run(mcp_server.mcp.call_tool("paper_trade_step", arguments)))
+def _call(mcp_server, payload: dict[str, Any]) -> str:
+    return _text(
+        asyncio.run(
+            mcp_server.mcp.call_tool(
+                "paper_trade",
+                {"action": "simulate", "params": {"simulation": payload}},
+            )
+        )
+    )
 
 
 def _stub_core(monkeypatch: pytest.MonkeyPatch) -> None:
-    from src.tools.paper_trade import tool as tool_module
+    from src.paper.matching import simulation as tool_module
 
-    real_step = tool_module.run_paper_trade_step
+    real_step = tool_module.simulate
     monkeypatch.setattr(
         tool_module,
-        "run_paper_trade_step",
+        "simulate",
         lambda payload, **kwargs: _offline_run(real_step, payload, **kwargs),
     )
 
 
 # ---------------------------------------------------------------------------
-# Catalogue: one tool, oneOf schema, unchanged count
+# Catalogue: one dispatcher, published oneOf, live count
 # ---------------------------------------------------------------------------
 
 
-def test_catalog_has_one_paper_trade_step_with_the_oneof_schema(mcp_server) -> None:
-    from src.tools.paper_trade.tool import PaperTradeStepTool
+def test_catalog_has_one_paper_trade_dispatcher_with_the_published_oneof(
+    mcp_server,
+) -> None:
+    from src.tools.paper_account_tool import PaperTradeTool
 
     tools = _tools(mcp_server)
-    matching = [tool for tool in tools if tool.name == "paper_trade_step"]
+    matching = [tool for tool in tools if tool.name == "paper_trade"]
 
-    assert len(matching) == 1, f"expected one paper_trade_step, found {len(matching)}"
+    assert len(matching) == 1, f"expected one paper_trade, found {len(matching)}"
     assert len(tools) == EXPECTED_MCP_TOOL_COUNT
-    assert not [tool.name for tool in tools if "paper_trade_step_" in tool.name]
+    assert not [
+        tool.name
+        for tool in tools
+        if tool.name in ("paper_trade_step", "paper_trade_reconcile")
+    ]
 
     tool = matching[0]
-    assert tool.description == PaperTradeStepTool.description
+    assert "never places real orders" in tool.description
+    # The MCP dispatcher takes action + params; the branch-aware oneOf is
+    # published on the agent tool's simulation parameter, not at the MCP root.
     assert tool.parameters["type"] == "object"
-    assert len(tool.parameters["oneOf"]) == 2
-    # fastmcp inlines the packaged ``$defs`` before publishing; the contract
-    # is the same two branches, not a byte copy of the class dictionary.
-    published = json.dumps(tool.parameters)
-    assert "$ref" not in published
+    assert set(tool.parameters["required"]) == {"action", "params"}
+    assert "simulation" in tool.parameters["properties"]["params"]["description"]
+
+    published = PaperTradeTool.parameters["properties"]["simulation"]
+    assert published["type"] == "object"
+    assert len(published["oneOf"]) == 2
 
     legacy = next(
         branch
-        for branch in tool.parameters["oneOf"]
-        if branch["properties"]["mode"].get("const") == "single"
-    )
-    declared_legacy = next(
-        branch
-        for branch in PaperTradeStepTool.parameters["oneOf"]
+        for branch in published["oneOf"]
         if branch["properties"]["mode"].get("const") == "single"
     )
     portfolio = next(
         branch
-        for branch in tool.parameters["oneOf"]
+        for branch in published["oneOf"]
         if branch["properties"]["mode"].get("const") == "portfolio"
     )
-    declared_portfolio = next(
-        branch
-        for branch in PaperTradeStepTool.parameters["oneOf"]
-        if branch["properties"]["mode"].get("const") == "portfolio"
-    )
-    assert legacy == declared_legacy
-    assert portfolio["required"] == declared_portfolio["required"]
-    assert portfolio["properties"]["portfolio_state"]["type"] == "object"
+    assert legacy["required"] == [
+        "account_id",
+        "market",
+        "account_state",
+        "from_date",
+        "to_date",
+    ]
+    assert portfolio["properties"]["portfolio_state"]["$ref"] == "#/$defs/portfolioState"
+    assert published["$defs"]["portfolioState"]["type"] == "object"
     assert portfolio["properties"]["sessions"]["type"] == "array"
     assert portfolio["properties"]["orders"]["type"] == "array"
     assert _LEGACY_ONLY_FIELDS.isdisjoint(portfolio["required"])
@@ -278,15 +295,11 @@ def test_valid_legacy_call_returns_the_legacy_document(
     mcp_server, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _stub_core(monkeypatch)
-    arguments = _legacy_arguments()
-    # The legacy wrapper's lenient JSON-string containers still work through
-    # the specialized registration.
-    arguments["account_state"] = json.dumps(arguments["account_state"])
-    arguments["orders"] = json.dumps(arguments["orders"])
 
-    document = json.loads(_call(mcp_server, arguments))
+    document = json.loads(_call(mcp_server, _legacy_arguments()))
 
     assert document["schema_version"] == "pt-v1.1"
+    assert document["tool"] == "paper_trade"
     assert document["account_id"] == "mcp-legacy"
     assert document["market"] == "us"
     assert document["fills"][0]["symbol"] == "AAPL.US"
@@ -299,15 +312,11 @@ def test_valid_portfolio_call_needs_no_legacy_arguments(
     _stub_core(monkeypatch)
     arguments = _portfolio_arguments()
     assert set(arguments).isdisjoint(_LEGACY_ONLY_FIELDS)
-    # Portfolio containers are decoded from JSON strings just like legacy ones.
-    arguments["portfolio_state"] = json.dumps(arguments["portfolio_state"])
-    arguments["sessions"] = json.dumps(arguments["sessions"])
-    arguments["orders"] = json.dumps(arguments["orders"])
-    arguments["fx_snapshots"] = json.dumps(arguments["fx_snapshots"])
 
     document = json.loads(_call(mcp_server, arguments))
 
     assert document["status"] == "success"
+    assert document["tool"] == "paper_trade"
     assert document["schema_version"] == "pt-v2.0"
     assert document["mode"] == "portfolio"
     assert document["account_id"] == "mcp-portfolio"
@@ -322,7 +331,7 @@ def test_valid_portfolio_call_needs_no_legacy_arguments(
 
 
 def test_invalid_mode_returns_in_band_invalid_request(mcp_server) -> None:
-    from src.tools.paper_trade.portfolio.wire import compute_raw_input_hash
+    from src.paper.matching.portfolio.wire import compute_raw_input_hash
 
     payload = {"mode": "batch", "account_id": "x"}
     document = json.loads(_call(mcp_server, payload))
@@ -342,7 +351,7 @@ def test_invalid_mode_returns_in_band_invalid_request(mcp_server) -> None:
 
 
 @pytest.mark.parametrize(
-    ("arguments", "missing"),
+    ("payload", "missing"),
     [
         (_legacy_arguments(account_state=None), "account_state"),
         (_legacy_arguments(orders=[], from_date=None), "from_date"),
@@ -350,123 +359,118 @@ def test_invalid_mode_returns_in_band_invalid_request(mcp_server) -> None:
         (_portfolio_arguments(sessions=None), "sessions"),
     ],
 )
-def test_missing_branch_required_arguments_fail_deterministically(
-    mcp_server, monkeypatch: pytest.MonkeyPatch, arguments: dict[str, Any], missing: str
+def test_missing_branch_required_arguments_fail_in_band_before_matching(
+    mcp_server,
+    monkeypatch: pytest.MonkeyPatch,
+    payload: dict[str, Any],
+    missing: str,
 ) -> None:
-    from src.tools.paper_trade import tool as tool_module
+    from src.paper.matching import engine
 
-    def _must_not_run(*args: Any, **kwargs: Any) -> str:
-        raise AssertionError("missing required arguments must not reach the core")
+    def _must_not_match(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("missing required arguments must not reach the matcher")
 
-    monkeypatch.setattr(tool_module, "run_paper_trade_step", _must_not_run)
+    # Legacy validation runs in parse_request before engine.match_orders;
+    # portfolio validation runs inside run_portfolio_step before the execution
+    # adapter reaches engine.run_day_loop. Both matching seams stay forbidden.
+    monkeypatch.setattr(engine, "match_orders", _must_not_match)
+    monkeypatch.setattr(engine, "run_day_loop", _must_not_match)
 
-    with pytest.raises(ToolError) as excinfo:
-        asyncio.run(mcp_server.mcp.call_tool("paper_trade_step", arguments))
+    document = json.loads(_call(mcp_server, payload))
 
-    message = str(excinfo.value)
-    assert missing in message
-    assert "required" in message
+    assert document["status"] == "error"
+    assert document["code"] == "INVALID_REQUEST"
+    assert missing in json.dumps(document)
 
 
 @pytest.mark.parametrize("factory", [_legacy_arguments, _portfolio_arguments])
-def test_undeclared_arguments_fail_deterministically(
+def test_undeclared_top_level_params_fail_before_the_core(
     mcp_server, monkeypatch: pytest.MonkeyPatch, factory
 ) -> None:
-    from src.tools.paper_trade import tool as tool_module
+    from src.paper.matching import simulation as tool_module
 
     def _must_not_run(*args: Any, **kwargs: Any) -> str:
-        raise AssertionError("undeclared arguments must not reach the core")
+        raise AssertionError("undeclared params must not reach the core")
 
-    monkeypatch.setattr(tool_module, "run_paper_trade_step", _must_not_run)
-    arguments = factory()
-    arguments["dummy_legacy_field"] = "not declared by either branch"
+    monkeypatch.setattr(tool_module, "simulate", _must_not_run)
+    params = {
+        "simulation": factory(),
+        "dummy_legacy_field": "not declared by PaperAction",
+    }
 
-    with pytest.raises(ToolError) as excinfo:
-        asyncio.run(mcp_server.mcp.call_tool("paper_trade_step", arguments))
-
-    message = str(excinfo.value)
-    assert "dummy_legacy_field" in message
-    assert "undeclared" in message
-
-
-# ---------------------------------------------------------------------------
-# _paper_trade_call_params unit contract
-# ---------------------------------------------------------------------------
-
-
-def test_call_params_gather_properties_across_both_branches(mcp_server) -> None:
-    from src.tools.paper_trade.tool import PaperTradeStepTool
-
-    arguments = _legacy_arguments(portfolio_state={"buckets": []})
-    params = mcp_server._paper_trade_call_params(
-        PaperTradeStepTool.parameters, arguments
+    result = json.loads(
+        _text(
+            asyncio.run(
+                mcp_server.mcp.call_tool(
+                    "paper_trade", {"action": "simulate", "params": params}
+                )
+            )
+        )
     )
 
-    assert params["portfolio_state"] == {"buckets": []}
+    assert "dummy_legacy_field" in result["error"]
+    assert "Extra inputs are not permitted" in result["error"]
 
 
-def test_call_params_decode_legacy_containers_from_json_strings(mcp_server) -> None:
-    from src.tools.paper_trade.tool import PaperTradeStepTool
+def test_undeclared_simulation_keys_stay_in_band_for_portfolio(
+    mcp_server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _stub_core(monkeypatch)
+    payload = _portfolio_arguments(dummy_legacy_field="not declared by either branch")
 
-    arguments = _legacy_arguments(
+    document = json.loads(_call(mcp_server, payload))
+
+    assert document["status"] == "error"
+    assert document["code"] == "INVALID_REQUEST"
+    assert document["error"]["path"] == "dummy_legacy_field"
+
+
+# ---------------------------------------------------------------------------
+# Verbatim pass-through: the retired wrapper's shaping is gone
+# ---------------------------------------------------------------------------
+
+
+def test_simulate_params_reach_the_core_verbatim(
+    mcp_server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``params.simulation`` arrives at ``simulate`` unchanged.
+
+    The retired ``_paper_trade_call_params`` wrapper decoded JSON-string
+    containers, dropped nulls and pre-checked branches. The unified dispatcher
+    does none of that: the payload crosses verbatim and the core owns every
+    validation decision (string containers are refused in-band, unknown legacy
+    keys stay ignored, nulls keep their meaning).
+    """
+    from src.paper.matching import simulation as tool_module
+
+    captured: list[Any] = []
+    real_step = tool_module.simulate
+
+    def _capture(payload: Any, **kwargs: Any) -> str:
+        captured.append(payload)
+        return _offline_run(real_step, payload, **kwargs)
+
+    monkeypatch.setattr(tool_module, "simulate", _capture)
+
+    legacy = _legacy_arguments(
         account_state='{"cash": 1000.0, "positions": []}',
-        orders='[{"symbol": "AAPL.US", "side": "buy", "qty": 1}]',
-        fee_model='{"commission_min": 1.0}',
+        interval=None,
+        note="unknown legacy key stays",
     )
-    params = mcp_server._paper_trade_call_params(
-        PaperTradeStepTool.parameters, arguments
-    )
+    document = json.loads(_call(mcp_server, legacy))
+    assert captured == [legacy]
+    # The string container is no longer decoded: the core refuses it in-band.
+    assert (document["status"], document["code"]) == ("error", "INVALID_REQUEST")
+    assert "account_state must be an object" in document["message"]
 
-    assert params["account_state"] == {"cash": 1000.0, "positions": []}
-    assert params["orders"] == [{"symbol": "AAPL.US", "side": "buy", "qty": 1}]
-    assert params["fee_model"] == {"commission_min": 1.0}
-
-
-def test_call_params_decode_portfolio_container_refs(mcp_server) -> None:
-    from src.tools.paper_trade.tool import PaperTradeStepTool
-
-    arguments = _portfolio_arguments()
-    arguments["portfolio_state"] = json.dumps(arguments["portfolio_state"])
-    arguments["sessions"] = json.dumps(arguments["sessions"])
-    arguments["orders"] = json.dumps(arguments["orders"])
-    arguments["fx_snapshots"] = json.dumps([])
-
-    params = mcp_server._paper_trade_call_params(
-        PaperTradeStepTool.parameters, arguments
-    )
-
-    assert isinstance(params["portfolio_state"], dict)
-    assert isinstance(params["sessions"], list)
-    assert isinstance(params["orders"], list)
-    assert params["fx_snapshots"] == []
-
-
-def test_call_params_leave_string_properties_alone_and_drop_nulls(mcp_server) -> None:
-    from src.tools.paper_trade.tool import PaperTradeStepTool
-
-    arguments = _legacy_arguments(account_id='["not", "an", "array"]', interval=None)
-    params = mcp_server._paper_trade_call_params(
-        PaperTradeStepTool.parameters, arguments
-    )
-
-    assert params["account_id"] == '["not", "an", "array"]'
-    assert "interval" not in params
-
-
-def test_call_params_forward_invalid_mode_without_branch_checks(mcp_server) -> None:
-    from src.tools.paper_trade.tool import PaperTradeStepTool
-
-    arguments = {"mode": "batch", "account_id": "x", "unexpected": 1}
-    params = mcp_server._paper_trade_call_params(
-        PaperTradeStepTool.parameters, arguments
-    )
-
-    # The core's pre-parse gate owns the canonical INVALID_REQUEST envelope.
-    assert params == arguments
+    portfolio = _portfolio_arguments()
+    document = json.loads(_call(mcp_server, portfolio))
+    assert captured[-1] == portfolio
+    assert document["status"] == "success"
 
 
 def test_malformed_json_container_strings_stay_in_band(mcp_server) -> None:
-    from src.tools.paper_trade.portfolio.wire import compute_raw_input_hash
+    from src.paper.matching.portfolio.wire import compute_raw_input_hash
 
     legacy = json.loads(_call(mcp_server, _legacy_arguments(account_state="not-json")))
     portfolio_payload = _portfolio_arguments(portfolio_state="not-json")
@@ -498,6 +502,7 @@ def test_repeated_calls_do_not_reuse_a_branch_or_payload(
         "pt-v1.1",
         "third",
     )
+    assert legacy["tool"] == portfolio["tool"] == legacy_again["tool"] == "paper_trade"
 
 
 # ---------------------------------------------------------------------------
@@ -580,7 +585,7 @@ def test_stdio_list_and_both_calls_without_live_data() -> None:
                 "params": {
                     "protocolVersion": "2024-11-05",
                     "capabilities": {},
-                    "clientInfo": {"name": "task-17", "version": "1"},
+                    "clientInfo": {"name": "f15-portfolio", "version": "1"},
                 },
             },
         )
@@ -591,10 +596,13 @@ def test_stdio_list_and_both_calls_without_live_data() -> None:
         listed = _wait_for_id(queue, 2, timeout)
         assert listed is not None
         tools = listed["result"]["tools"]
-        matching = [tool for tool in tools if tool["name"] == "paper_trade_step"]
+        matching = [tool for tool in tools if tool["name"] == "paper_trade"]
         assert len(tools) == EXPECTED_MCP_TOOL_COUNT
         assert len(matching) == 1
-        assert len(matching[0]["inputSchema"]["oneOf"]) == 2
+        assert set(matching[0]["inputSchema"]["required"]) == {"action", "params"}
+        assert not {"paper_trade_step", "paper_trade_reconcile"} & {
+            tool["name"] for tool in tools
+        }
 
         _send(
             proc,
@@ -603,8 +611,11 @@ def test_stdio_list_and_both_calls_without_live_data() -> None:
                 "id": 3,
                 "method": "tools/call",
                 "params": {
-                    "name": "paper_trade_step",
-                    "arguments": _legacy_arguments(),
+                    "name": "paper_trade",
+                    "arguments": {
+                        "action": "simulate",
+                        "params": {"simulation": _legacy_arguments()},
+                    },
                 },
             },
         )
@@ -612,6 +623,7 @@ def test_stdio_list_and_both_calls_without_live_data() -> None:
         assert legacy_response is not None
         legacy = json.loads(_stdio_text(legacy_response))
         assert legacy["schema_version"] == "pt-v1.1"
+        assert legacy["tool"] == "paper_trade"
         assert legacy["account_id"] == "mcp-legacy"
 
         _send(
@@ -621,8 +633,11 @@ def test_stdio_list_and_both_calls_without_live_data() -> None:
                 "id": 4,
                 "method": "tools/call",
                 "params": {
-                    "name": "paper_trade_step",
-                    "arguments": _portfolio_arguments(),
+                    "name": "paper_trade",
+                    "arguments": {
+                        "action": "simulate",
+                        "params": {"simulation": _portfolio_arguments()},
+                    },
                 },
             },
         )
@@ -630,6 +645,7 @@ def test_stdio_list_and_both_calls_without_live_data() -> None:
         assert portfolio_response is not None
         portfolio = json.loads(_stdio_text(portfolio_response))
         assert portfolio["status"] == "success"
+        assert portfolio["tool"] == "paper_trade"
         assert portfolio["schema_version"] == "pt-v2.0"
         assert portfolio["mode"] == "portfolio"
     finally:

@@ -14,32 +14,32 @@ from typing import Any
 
 import pytest
 
-from src.tools.paper_trade.portfolio.ledger import (
+from src.paper.matching.portfolio.ledger import (
     BucketLedger,
     LedgerPosition,
     PortfolioLedger,
 )
-from src.tools.paper_trade.portfolio.models import (
+from src.paper.matching.portfolio.models import (
     Currency,
     PortfolioBucket,
     PortfolioOrder,
 )
-from src.tools.paper_trade.portfolio.numeric import (
+from src.paper.matching.portfolio.numeric import (
     EffectiveFeeModel,
     parse_effective_fee_model,
 )
-from src.tools.paper_trade.portfolio.order_plan import (
+from src.paper.matching.portfolio.order_plan import (
     ORDER_PLAN_VERSION,
     OrderPlan,
     build_explicit_order_plan,
     build_target_weight_order_plan,
     order_plan_to_json,
 )
-from src.tools.paper_trade.portfolio.planner import (
+from src.paper.matching.portfolio.planner import (
     TargetWeight,
     plan_target_weights,
 )
-from src.tools.paper_trade.portfolio.schema import PortfolioRequestError
+from src.paper.matching.portfolio.schema import PortfolioRequestError
 from tests.test_paper_trade_portfolio_planner import (
     PLANNING_AT,
     TRADE_DATE,
@@ -573,7 +573,7 @@ def test_plan_json_is_float_free_and_realized_weights_stay_pending() -> None:
 
 def test_split_facade_reexports_moved_private_symbols() -> None:
     # Given the order-plan implementation split into focused sibling modules.
-    from src.tools.paper_trade.portfolio import (
+    from src.paper.matching.portfolio import (
         order_plan_builders,
         order_plan_explicit,
         order_plan_json,
@@ -583,7 +583,7 @@ def test_split_facade_reexports_moved_private_symbols() -> None:
     )
 
     # When moved private symbols are imported through the historic facade path.
-    from src.tools.paper_trade.portfolio.order_plan import (
+    from src.paper.matching.portfolio.order_plan import (
         _BucketSpec,
         _exact_product,
         _make_order,

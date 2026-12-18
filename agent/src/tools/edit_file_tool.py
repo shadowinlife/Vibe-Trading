@@ -6,8 +6,7 @@ import json
 from typing import Any
 
 from src.agent.tools import BaseTool, FileBoundTool
-from src.tools.path_utils import allowed_write_roots
-from src.tools.path_utils import resolve_safe_path
+from src.tools.path_utils import _resolve_write_path
 from src.tools.redaction import redact_internal_paths
 
 
@@ -48,6 +47,7 @@ class EditFileTool(FileBoundTool, BaseTool):
         "include enough surrounding context to make it unique, or pass "
         "replace_all=true to replace every occurrence."
     )
+    catalog_summary = "Replace an exact, unique text match in an existing file; to create or overwrite a file use write_file."
     is_readonly = False
     parameters = {
         "type": "object",
@@ -96,13 +96,7 @@ class EditFileTool(FileBoundTool, BaseTool):
             return _error("old_text and new_text are identical; the edit would change nothing")
 
         try:
-            resolved = resolve_safe_path(
-                file_path=file_path,
-                run_dir=run_dir,
-                allowed_roots=allowed_write_roots(roots=self.roots),
-                roots=self.roots,
-                purpose="write",
-            )
+            resolved = _resolve_write_path(file_path, run_dir, self.roots)
         except ValueError as exc:
             return json.dumps(
                 {

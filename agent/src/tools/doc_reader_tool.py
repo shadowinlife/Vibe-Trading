@@ -468,12 +468,14 @@ class DocReaderTool(FileBoundTool, BaseTool):
     """Universal document reader — PDF/Word/Excel/PowerPoint/images/text."""
 
     name = "read_document"
+    background_safe = True
     description = (
         "Read a document of any common format: PDF, Word (.docx), Excel "
         "(.xlsx/.xls), PowerPoint (.pptx), images (OCR), or plain text "
         "(txt/md/json/yaml/csv/html/code files). Returns extracted text in "
         "a unified JSON envelope. For PDFs, accepts an optional `pages` range."
     )
+    catalog_summary = "Extract text from a PDF, Word, Excel, PowerPoint, image (OCR) or plain-text file as a JSON envelope."
     parameters = {
         "type": "object",
         "properties": {

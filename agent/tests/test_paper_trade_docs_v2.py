@@ -3,7 +3,8 @@
 The README shows two caller-owned portfolio payloads: explicit orders with a
 pre-fill conversion and a closed market, and target weights with a rebalance
 band. Both are extracted by their HTML markers and validated against the
-packaged pt-v2.0 request schema and the published ``paper_trade_step`` oneOf.
+packaged pt-v2.0 request schema and the published ``paper_trade`` simulation
+oneOf.
 This keeps the public examples machine-checkable without executing a step or
 touching market data.
 """
@@ -17,15 +18,14 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 
-from src.tools.paper_trade.portfolio import wire
-from src.tools.paper_trade.portfolio.schema import load_portfolio_contract_schema
-from src.tools.paper_trade.tool import PaperTradeStepTool
+from src.paper.matching.portfolio import wire
+from src.paper.matching.portfolio.schema import load_portfolio_contract_schema
+from src.tools.paper_account_tool import PaperTradeTool
 
 README_PATH = (
     Path(__file__).resolve().parents[1]
     / "src"
-    / "tools"
-    / "paper_trade"
+    / "paper"
     / "README.md"
 )
 _EXAMPLE_RE = re.compile(
@@ -67,7 +67,7 @@ def test_readme_example_validates_against_the_packaged_request_schema(name: str)
 @pytest.mark.parametrize("name", ["explicit-orders", "target-weights"])
 def test_readme_example_matches_one_published_tool_branch(name: str) -> None:
     validator = Draft202012Validator(
-        PaperTradeStepTool.parameters,
+        PaperTradeTool.parameters["properties"]["simulation"],
         format_checker=FormatChecker(),
     )
 
@@ -123,7 +123,7 @@ def test_required_list_publishes_every_schema_required_field() -> None:
 
 def test_docs_state_the_actual_transport_boundary() -> None:
     readme = README_PATH.read_text(encoding="utf-8")
-    for text in (readme, PaperTradeStepTool.description):
+    for text in (readme, PaperTradeTool.description):
         assert "never a transport error" not in text
         assert "not a transport error" not in text
         assert "INTERNAL" in text
@@ -152,4 +152,4 @@ def test_mcp_module_docstring_publishes_the_live_tool_count() -> None:
         encoding="utf-8"
     )
 
-    assert "Surfaces 98 tools" in mcp_server
+    assert "Surfaces 88 tools" in mcp_server

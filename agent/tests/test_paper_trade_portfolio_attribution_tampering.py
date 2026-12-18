@@ -13,9 +13,9 @@ from decimal import Decimal
 
 import pytest
 
-from src.tools.paper_trade.portfolio.analytics import reconcile_attribution
-from src.tools.paper_trade.portfolio.data import TargetBarValuation
-from src.tools.paper_trade.portfolio.wire import (
+from src.paper.matching.portfolio.analytics import reconcile_attribution
+from src.paper.matching.portfolio.data import TargetBarValuation
+from src.paper.matching.portfolio.wire import (
     PortfolioWireError,
     build_success_payload,
 )

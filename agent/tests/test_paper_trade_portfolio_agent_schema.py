@@ -1,6 +1,7 @@
-"""The Agent-facing ``paper_trade_step`` schema is one ``oneOf``.
+"""The Agent-facing ``paper_trade`` simulation schema is one ``oneOf``.
 
-The tool publishes two structurally disjoint request branches:
+The unified tool publishes two structurally disjoint request branches on its
+``simulation`` parameter:
 
 * ``legacy`` — the pt-v1.1/v1.2/v1.3 single-market envelope, whose required
   arguments stay exactly ``account_id/market/account_state/from_date/to_date``
@@ -22,8 +23,8 @@ from typing import Any
 import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 
-from src.tools.paper_trade.portfolio.schema import load_portfolio_contract_schema
-from src.tools.paper_trade.tool import PaperTradeStepTool
+from src.paper.matching.portfolio.schema import load_portfolio_contract_schema
+from src.tools.paper_account_tool import PaperTradeTool
 from tests.paper_trade_portfolio_fixture import valid_portfolio_payload
 
 _LEGACY_REQUIRED = [
@@ -38,7 +39,7 @@ _UNSET = object()
 
 
 def _parameters() -> dict[str, Any]:
-    return PaperTradeStepTool.parameters
+    return PaperTradeTool.parameters["properties"]["simulation"]
 
 
 def _branches() -> dict[str, dict[str, Any]]:
@@ -203,13 +204,13 @@ def test_portfolio_branch_does_not_require_legacy_arguments() -> None:
 
 
 def test_to_openai_schema_preserves_the_published_parameters() -> None:
-    tool = PaperTradeStepTool()
+    tool = PaperTradeTool()
     schema = tool.to_openai_schema()
 
     assert schema["type"] == "function"
-    assert schema["function"]["name"] == "paper_trade_step"
-    assert schema["function"]["description"] == PaperTradeStepTool.description
-    assert schema["function"]["parameters"] is PaperTradeStepTool.parameters
+    assert schema["function"]["name"] == "paper_trade"
+    assert schema["function"]["description"] == PaperTradeTool.description
+    assert schema["function"]["parameters"] is PaperTradeTool.parameters
     json.dumps(schema)
 
 

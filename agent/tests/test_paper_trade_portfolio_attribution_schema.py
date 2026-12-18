@@ -13,9 +13,9 @@ import json
 
 from jsonschema import Draft202012Validator, FormatChecker
 
-from src.tools.paper_trade.portfolio.hash import PortfolioDataHashes, document_hash
-from src.tools.paper_trade.portfolio.models import PortfolioResult
-from src.tools.paper_trade.portfolio.wire import build_success_payload
+from src.paper.matching.portfolio.hash import PortfolioDataHashes, document_hash
+from src.paper.matching.portfolio.models import PortfolioResult
+from src.paper.matching.portfolio.wire import build_success_payload
 from tests.paper_trade_portfolio_attribution_helpers import (
     _ARCHIVED_PRE_ATTRIBUTION_HASH,
     _LEGACY_EXPLICIT_GOLDEN,

@@ -57,7 +57,7 @@ class TestLocalSourceEngineRouting:
     # not depend on that.
     @pytest.mark.parametrize(
         "source",
-        ["local", "tencent", "eastmoney", "baostock", "sina", "stooq",
+        ["local", "tencent", "eastmoney", "baostock", "sina",
          "yahoo", "auto"],
     )
     def test_branchless_sources_route_a_share_to_china_a_engine(
@@ -302,3 +302,26 @@ class TestNoNetworkFallbackIsPerSymbolToo:
 
         assert reached == ["MSFT.US"]
         assert sorted(result.data_map) == ["AAPL.US", "MSFT.US"]
+
+
+def test_explicit_local_cannot_fall_through_to_tushare(monkeypatch):
+    from backtest import runner
+    from backtest.loaders import registry
+
+    registry._ensure_registered()
+    monkeypatch.setattr(registry.LOADER_REGISTRY["local"], "is_available", lambda self: False)
+    monkeypatch.setitem(registry.LOADER_REGISTRY, "tushare", lambda: pytest.fail("unexpected network loader"))
+    with pytest.raises(runner.NoAvailableSourceError, match="local"):
+        runner._fetch_source_data_map({"source": "local", "codes": ["local:AAPL.US"]})
+
+
+def test_auto_cannot_reopen_a_failed_market_chain(monkeypatch):
+    from backtest import runner
+
+    def unavailable(market, **kwargs):
+        raise runner.NoAvailableSourceError("chain exhausted")
+
+    monkeypatch.setattr(runner, "resolve_loader", unavailable)
+    monkeypatch.setattr(runner, "_get_loader", lambda name, **kwargs: pytest.fail("unexpected fallback"))
+    with pytest.raises(runner.NoAvailableSourceError, match="chain exhausted"):
+        runner._fetch_source_data_map({"source": "auto", "codes": ["AAPL.US"]})

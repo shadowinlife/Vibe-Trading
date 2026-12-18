@@ -18,6 +18,7 @@ first and last row always kept, while ``metrics`` stays complete.
 
 from __future__ import annotations
 
+from src.utils.json_values import finite_json as _json_safe
 import csv
 import hashlib
 import json
@@ -149,16 +150,21 @@ def build_backtest_summary(
     for name in ("equity.csv", "trades.csv", "metrics.csv"):
         _contained(run_dir, artifacts_dir / name)
     ohlcv_paths = {code: str(_contained(run_dir, Path(path))) for code, path in ohlcv_paths.items()}
-    equity_preview = _equity_preview(artifacts_dir / "equity.csv")
-    if not equity_preview:
+    preview = _equity_preview(artifacts_dir / "equity.csv")
+    if not preview:
         # A successful run starts at initial_cash by definition, so a missing
         # or header-only curve still gets one anchored point instead of an
         # empty preview the consumer cannot render.
         start_date = backtest.get("start_date")
         initial_cash = backtest.get("initial_cash")
         if start_date is not None and initial_cash is not None:
-            equity_preview = [{"time": str(start_date), "equity": initial_cash}]
+            preview = [{"time": str(start_date), "equity": initial_cash}]
+    execution = _execution_evidence(run_dir, preview)
+    for field in ("data_sources", "signal_timing", "annualisation"):
+        if card.get(field):
+            execution[field] = card[field]
     return _json_safe({
+        **({"execution": execution} if execution else {}),
         "schema_version": SCHEMA_VERSION,
         "run_id": _safe_run_id(run_dir.name),
         "title": _TITLE_SEPARATOR.join(codes),
@@ -175,7 +181,7 @@ def build_backtest_summary(
         "structured_metrics": _json_safe(_as_dict(card.get("structured_metrics"))),
         "execution_costs": _json_safe(_as_dict(card.get("structured_metrics")).get("execution_costs", {})),
         "validation": _json_safe(_as_dict(card.get("validation"))),
-        "equity_preview": equity_preview,
+        "equity_preview": preview,
         "artifact_paths": {
             "equity": _existing_file(artifacts_dir / "equity.csv"),
             "trades": _existing_file(artifacts_dir / "trades.csv"),
@@ -213,7 +219,9 @@ def try_build_backtest_summary(
 
 def _load_run_card(run_dir: Path) -> dict[str, Any]:
     """Read and validate ``run_card.json`` at the run directory root."""
-    payload = json.loads(_contained(run_dir, run_dir / "run_card.json").read_text(encoding="utf-8"))
+    from src.research_lab.provenance import evidence_json
+
+    payload = evidence_json(_contained(run_dir, run_dir / "run_card.json").read_text(encoding="utf-8"))
     if not isinstance(payload, dict):
         raise ValueError(
             f"run_card.json must contain a JSON object, got {type(payload).__name__}"
@@ -239,22 +247,6 @@ def _existing_file(path: Path) -> str | None:
     return str(path) if path.is_file() else None
 
 
-def _json_safe(value: Any) -> Any:
-    """Recursively replace non-finite floats with ``None``.
-
-    Mirrors ``backtest.run_card._json_safe``: ``json.dumps(..., allow_nan=False)``
-    and strict frontend parsers reject ``NaN``/``Infinity``, and Python's
-    ``json.loads`` happily produces both from non-standard literals.
-    """
-    if isinstance(value, float):
-        return value if math.isfinite(value) else None
-    if isinstance(value, Mapping):
-        return {str(key): _json_safe(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_json_safe(item) for item in value]
-    return value
-
-
 def _parse_float(cell: str | None) -> float | None:
     """Parse one CSV cell into a finite float, else ``None``.
 
@@ -269,6 +261,35 @@ def _parse_float(cell: str | None) -> float | None:
     except (TypeError, ValueError):
         return None
     return value if math.isfinite(value) else None
+
+
+def _execution_evidence(root: Path, preview: list[dict]) -> dict:
+    """Report the evaluated bars and actual fills independently of closed trades."""
+    evidence = {}
+    if preview:
+        evidence.update(first_bar=preview[0]["time"], last_bar=preview[-1]["time"],
+                        bar_source="artifacts/equity.csv::timestamp")
+    try:
+        path = _contained(root, root / "artifacts" / "fills.jsonl")
+        if not path.is_file() or path.stat().st_size > 2_000_000:
+            return evidence
+        sample = []
+        count = 0
+        with path.open(encoding="utf-8") as stream:
+            for line in stream:
+                if not line.strip():
+                    continue
+                row = json.loads(line)
+                if not isinstance(row, dict) or not row.get("timestamp") or not row.get("action"):
+                    return evidence
+                count += 1
+                if count <= 12:
+                    sample.append([row["timestamp"], row.get("symbol"), row["action"], row.get("reason")])
+        evidence.update(fill_count=count, fill_source="artifacts/fills.jsonl",
+                        first_fills_time_symbol_action_reason=sample, more_fills=count > len(sample))
+    except (OSError, ValueError):
+        pass  # An unavailable optional ledger must never imply zero fills.
+    return evidence
 
 
 def _equity_preview(equity_path: Path) -> list[dict[str, Any]]:

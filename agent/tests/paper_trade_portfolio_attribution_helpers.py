@@ -27,9 +27,9 @@ from typing import Any
 
 import pandas as pd
 
-from src.tools.paper_trade.portfolio import run_portfolio_step
-from src.tools.paper_trade.portfolio.analytics import build_portfolio_analytics
-from src.tools.paper_trade.portfolio.schema import parse_portfolio_request
+from src.paper.matching.portfolio import run_portfolio_step
+from src.paper.matching.portfolio.analytics import build_portfolio_analytics
+from src.paper.matching.portfolio.schema import parse_portfolio_request
 
 
 TRADE_DATE = date(2026, 11, 13)
@@ -40,7 +40,7 @@ ZERO = Decimal(0)
 
 _AGENT_ROOT = Path(__file__).resolve().parents[1]
 _PACKAGED_SCHEMA = (
-    _AGENT_ROOT / "src" / "tools" / "paper_trade" / "paper_trade_step-v2.0.json"
+    _AGENT_ROOT / "src" / "paper" / "matching" / "paper_trade_step-v2.0.json"
 )
 _MIRROR_SCHEMA = (
     _AGENT_ROOT.parent / "schema" / "tool_contracts" / "paper_trade_step-v2.0.json"
@@ -55,7 +55,7 @@ _LEGACY_EXPLICIT_GOLDEN = (
 )
 # Frozen document hash of an archived pre-attribution golden.
 _ARCHIVED_PRE_ATTRIBUTION_HASH = (
-    "da38f7f6ea84cf7b9eeba0dfa4d3a4cf90f8f746422052eacfcfceb6fc996206"
+    "17c6707cb9cc90793bdfa02c98ee328c9339dfbf47d5852118f71f91c3698eb9"
 )
 
 

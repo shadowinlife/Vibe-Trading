@@ -17,26 +17,26 @@ from typing import Any
 import pandas as pd
 import pytest
 
-from src.tools.paper_trade import engine
-from src.tools.paper_trade.portfolio import execution
-from src.tools.paper_trade.portfolio.data import preflight_portfolio_data
-from src.tools.paper_trade.portfolio.execution import (
+from src.paper.matching import engine
+from src.paper.matching.portfolio import execution
+from src.paper.matching.portfolio.data import preflight_portfolio_data
+from src.paper.matching.portfolio.execution import (
     DecimalExecutionAdapter,
     ExecutionAdapterError,
 )
-from src.tools.paper_trade.portfolio.ledger import (
+from src.paper.matching.portfolio.ledger import (
     BucketLedger,
     CashMovement,
     PortfolioLedger,
     PositionMovement,
 )
-from src.tools.paper_trade.portfolio.numeric import parse_effective_fee_model
-from src.tools.paper_trade.portfolio.order_plan import build_explicit_order_plan
-from src.tools.paper_trade.portfolio.planner import PlanningMark
-from src.tools.paper_trade.portfolio.schema import parse_portfolio_request
-from src.tools.paper_trade.portfolio.sessions import resolve_portfolio_sessions
-from src.tools.paper_trade.rules import MarketRules
-from src.tools.paper_trade.schema import AccountState, NavPoint
+from src.paper.matching.portfolio.numeric import parse_effective_fee_model
+from src.paper.matching.portfolio.order_plan import build_explicit_order_plan
+from src.paper.matching.portfolio.planner import PlanningMark
+from src.paper.matching.portfolio.schema import parse_portfolio_request
+from src.paper.matching.portfolio.sessions import resolve_portfolio_sessions
+from src.paper.matching.rules import MarketRules
+from src.paper.matching.schema import AccountState, NavPoint
 from tests.paper_trade_portfolio_fixture import valid_portfolio_payload
 
 AS_OF = datetime(2026, 11, 13, 12, tzinfo=timezone.utc)
@@ -428,10 +428,16 @@ def test_negative_cash_after_fill_aborts(monkeypatch) -> None:
             }
         ],
     )
+    # The retired MarketRules.cash_rejection seam is now engine.execute's cash
+    # gate: unbounded cash makes the engine accept the buy, while the adapter
+    # still books the patched fee against the real bucket cash.
+    real_execute = engine.execute
     monkeypatch.setattr(
-        MarketRules,
-        "cash_rejection",
-        lambda self, side, qty, price, cash, *, volume_share=False: None,
+        engine,
+        "execute",
+        lambda *args, **kwargs: real_execute(
+            *args, **{**kwargs, "cash": Decimal("999999999.00")}
+        ),
     )
     monkeypatch.setattr(
         MarketRules, "fee", lambda self, side, qty, price: Decimal("999999.00"))

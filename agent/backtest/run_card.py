@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
+from src.utils.json_values import finite_json as _json_safe
 import csv
 import hashlib
 import re
 from decimal import Decimal, InvalidOperation
 import json
-import math
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -231,6 +231,7 @@ def write_run_card(
     calendar_timezones: Mapping[str, str] | None = None,
     calendar_timezone_groups: Mapping[str, int] | None = None,
     unsupported_calendar_timezones: Sequence[str] | None = None,
+    quote_currencies: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Write JSON and Markdown run cards for a backtest run.
 
@@ -252,6 +253,7 @@ def write_run_card(
         calendar_timezones: Source timezones keyed by price or equity artifact path.
         calendar_timezone_groups: Instrument groups sharing the original timezone.
         unsupported_calendar_timezones: Artifacts whose timezone cannot be replayed.
+        quote_currencies: Declared quote currencies keyed by price artifact path.
 
     Returns:
         The run card payload written to ``run_card.json``.
@@ -267,6 +269,10 @@ def write_run_card(
         strategy_file = Path(strategy_path)
         if strategy_file.exists() and strategy_file.is_file():
             reproducibility["strategy_hash"] = _file_hash(strategy_file)
+            if not config.get("alpha_portfolio"):
+                from backtest.strategy_replay import runtime_identity
+
+                reproducibility["strategy_runtime"] = runtime_identity(strategy_file.read_text(encoding="utf-8"))
 
     model_provenance, provenance_warnings = _model_provenance(run_dir, config)
     card: dict[str, Any] = {
@@ -281,12 +287,44 @@ def write_run_card(
         "model_provenance": model_provenance,
         "artifacts": _list_artifacts(run_dir),
     }
+    if config.get("idea_id"):
+        card["idea_id"] = config["idea_id"]
+    if "cash_execution" in config and "alpha_portfolio" not in config:
+        card["cash_execution"] = metrics["execution_costs"]
+        card["warnings"].append(
+            "Daily Python cash execution assumes raw bars and declared actions. Long only, prior volume capacity, "
+            "terminal positions marked to market."
+        )
+    if "alpha_portfolio" in config:
+        if reference := config.get("action_reference"):
+            card["action_reference"] = {
+                **{k: reference[k] for k in ("source", "source_sha256", "start", "end")},
+                "symbols": len(reference["codes"]),
+                "events": len(reference["actions"]),
+                "reference_sha256": config["alpha_portfolio"]["reference_sha256"],
+            }
+        card["alpha_portfolio"] = {**config["alpha_portfolio"], "parameters": config["signal_parameters"],
+                                   "execution": metrics["execution_costs"]}
+        card["warnings"].append(
+            ("User-supplied dated membership. " if config["alpha_portfolio"].get("membership")
+             else "Fixed user universe. Historical membership is not verified. ")
+            + ("Native Paper history and dated Yahoo actions. " if config.get("native_source") == "yahoo_native"
+               else "Raw bars with user-supplied splits, cash and retirement terms. " if config.get("corporate_actions")
+               else "No separate corporate-action feed. ")
+            + ("Checked against the supplied event reference. " if reference else "")
+            + "Capacity uses prior volume. Final positions are marked to market. IC uses close-to-close labels."
+        )
+        if any(a.get("cash") and float(a["cash"]) and not a.get("delist") and not a.get("pay_date")
+               for a in config.get("corporate_actions", [])):
+            card["warnings"].append("Missing dividend pay dates. Entitlements remain receivable, excluded from buying power.")
     if calendar_timezone_groups is not None:
         card["calendar_timezone_groups"] = dict(calendar_timezone_groups)
     if unsupported_calendar_timezones:
         card["unsupported_calendar_timezones"] = list(unsupported_calendar_timezones)
     if calendar_timezones:
         card["calendar_timezones"] = dict(calendar_timezones)
+    if quote_currencies:
+        card["quote_currencies"] = dict(quote_currencies)
     if benchmark_input is not None:
         card["benchmark_input"] = dict(benchmark_input)
     if config.get("engine", "daily") == "daily":
@@ -446,18 +484,22 @@ def _serialised_size(value: Any) -> int:
     return len(rendered.encode("utf-8"))
 
 
-def _json_safe(value: Any) -> Any:
-    if isinstance(value, float):
-        return value if math.isfinite(value) else None
-    if isinstance(value, Mapping):
-        return {str(key): _json_safe(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_json_safe(item) for item in value]
-    return value
-
-
 def _is_scalar(value: Any) -> bool:
     return value is None or isinstance(value, (str, int, float, bool))
+
+
+def is_sector_cache(relative: str) -> bool:
+    """Recognize mutable sector caches and their atomic write files.
+
+    Args:
+        relative: POSIX path relative to the run directory.
+
+    Returns:
+        Whether the file belongs to the UI rather than the engine.
+    """
+    return relative == "artifacts/sector_map.json" or bool(
+        re.fullmatch(r"artifacts/\.sector_map\.[^/]*\.tmp", relative)
+    )
 
 
 def _list_artifacts(run_dir: Path) -> list[dict[str, Any]]:
@@ -469,7 +511,10 @@ def _list_artifacts(run_dir: Path) -> list[dict[str, Any]]:
 
     artifacts_dir = run_dir / "artifacts"
     if artifacts_dir.exists() and artifacts_dir.is_dir():
-        candidates.extend(path for path in artifacts_dir.rglob("*") if path.is_file())
+        candidates.extend(
+            path for path in artifacts_dir.rglob("*")
+            if path.is_file() and not is_sector_cache(path.relative_to(run_dir).as_posix())
+        )
 
     artifacts = []
     for path in sorted(candidates, key=lambda item: item.relative_to(run_dir).as_posix()):

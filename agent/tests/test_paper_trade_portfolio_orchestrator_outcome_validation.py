@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from src.tools.paper_trade.portfolio.orchestrator import ExecutionRejection
+from src.paper.matching.portfolio.orchestrator import ExecutionRejection
 from tests.paper_trade_portfolio_orchestrator_helpers import (
     EXECUTION_FEES,
     EXECUTION_PRICES,

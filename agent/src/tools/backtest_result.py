@@ -121,7 +121,7 @@ def serialize_result(envelope: dict[str, Any], byte_limit: int) -> str:
     dropped: set[str] = set()
     summary = envelope.get("summary")
     if isinstance(summary, dict):
-        for key in ("validation", "structured_metrics", "metric_sources", "warnings", "initial_cash"):
+        for key in ("validation", "structured_metrics", "metric_sources", "warnings", "initial_cash", "execution", "execution_costs"):
             if fits(encode(), _OMITTED_RESERVE):
                 break
             if key in summary:

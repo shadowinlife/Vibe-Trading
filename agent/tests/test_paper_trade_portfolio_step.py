@@ -18,20 +18,20 @@ import pandas as pd
 import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 
-from src.tools.paper_trade import engine
-from src.tools.paper_trade.portfolio import run_portfolio_step
-from src.tools.paper_trade.portfolio.hash import PortfolioDataHashes, document_hash
-from src.tools.paper_trade.portfolio.numeric import parse_effective_fee_model
-from src.tools.paper_trade.portfolio.orchestrator import (
+from src.paper.matching import engine
+from src.paper.matching.portfolio import run_portfolio_step
+from src.paper.matching.portfolio.hash import PortfolioDataHashes, document_hash
+from src.paper.matching.portfolio.numeric import parse_effective_fee_model
+from src.paper.matching.portfolio.orchestrator import (
     ExecutionCancellation,
     ExecutionOutcome,
     OrchestrationError,
 )
-from src.tools.paper_trade.portfolio.schema import (
+from src.paper.matching.portfolio.schema import (
     PortfolioRequestError,
     load_portfolio_contract_schema,
 )
-from src.tools.paper_trade.portfolio.sessions import PortfolioSessionError
+from src.paper.matching.portfolio.sessions import PortfolioSessionError
 from tests.paper_trade_portfolio_fixture import valid_portfolio_payload
 
 TRADE_DATE = date(2026, 11, 13)
@@ -397,7 +397,7 @@ def test_canceled_order_forces_complete_false_with_bucket_and_plan_id(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Given a matcher that cancels every planned order without any ledger event.
-    from src.tools.paper_trade.portfolio import step as step_module
+    from src.paper.matching.portfolio import step as step_module
 
     def cancel_all(self, request, ledger, plan, prepared):
         return ExecutionOutcome(

@@ -107,14 +107,16 @@ def _format_tool_result_preview(tool: str, status: str, preview: str) -> str:
         if ret:
             parts.append(f"return={float(ret.group(1))*100:.1f}%")
         return ", ".join(parts) if parts else ""
-    if tool == "render_shadow_report":
-        url = common.re.search(r'"report_url":\s*"([^"]+)"', preview)
-        if url:
-            return f"[bold cyan]report:[/bold cyan] [link]{url.group(1)}[/link]"
+    if tool in ("paper_trade", "paper_account"):
+        try:
+            receipt = common.json.loads(preview)
+        except ValueError:
+            return ""
+        if isinstance(receipt, dict) and "error" not in receipt:
+            aid = receipt.get("account_id") or (receipt.get("id") if "base_currency" in receipt else None)
+            if isinstance(aid, str) and common.re.fullmatch(r"[0-9a-f]{32}", aid):
+                return f"account_id={aid}"
         return ""
-    if tool in ("extract_shadow_strategy", "run_shadow_backtest"):
-        sid = common.re.search(r'"shadow_id":\s*"([^"]+)"', preview)
-        return f"shadow_id={sid.group(1)}" if sid else ""
     if tool in ("bash", "background_run"):
         if "OK" in preview[:50]:
             return "OK"
@@ -190,6 +192,36 @@ def _ensure_session_id(title: str, *, session_id: common.Optional[str] = None) -
     except Exception:  # noqa: BLE001 — search index is optional
         pass
     return session.session_id
+
+
+def _pin_project(session_id: str, project: common.Optional[str], *, json_mode: bool, no_rich: bool) -> common.Optional[int]:
+    """Attach ``--project`` to the run's session, pinned; return an exit code when it fails.
+
+    Args:
+        session_id: The run's session.
+        project: ``prj_`` id from ``--project``, or None.
+        json_mode: Whether to report a failure as JSON.
+        no_rich: Whether to use plain text.
+
+    Returns:
+        None when attached (or nothing asked), else the usage-error exit code.
+    """
+    if not project:
+        return None
+    from src.projects import ProjectRefused
+    from src.projects.session import pin_offline
+
+    try:
+        pin_offline(session_id, project, common.SESSIONS_DIR)
+    except (ValueError, ProjectRefused) as exc:
+        if json_mode:
+            _print_json_result({"status": "failed", "run_id": None, "run_dir": None, "reason": str(exc)})
+        elif no_rich:
+            print(str(exc))
+        else:
+            common.console.print(f"[red]{exc}[/red]")
+        return common.EXIT_USAGE_ERROR
+    return None
 
 
 def _run_agent(
@@ -345,9 +377,9 @@ def _run_agent(
             tokens = data.get("tokens_before", "?")
             common.console.print(f"\n  [yellow]\u27f3 context compressed[/yellow] [dim]({tokens} tokens \u2192 summary)[/dim]\n")
 
-    from src.memory.persistent import PersistentMemory
+    from src.memory.store import MemoryStore
 
-    pm = PersistentMemory()
+    pm = MemoryStore()
     from src.config.loader import load_agent_config
 
     agent_config = load_agent_config()
@@ -683,7 +715,8 @@ def _execute_prompt(
     return result
 
 
-def cmd_run(prompt: str, max_iter: int, *, json_mode: bool = False, no_rich: bool = False) -> int:
+def cmd_run(prompt: str, max_iter: int, *, json_mode: bool = False, no_rich: bool = False,
+            project: common.Optional[str] = None) -> int:
     """Run a single prompt and print the result.
 
     Args:
@@ -691,6 +724,7 @@ def cmd_run(prompt: str, max_iter: int, *, json_mode: bool = False, no_rich: boo
         max_iter: Maximum agent iterations.
         json_mode: Whether to emit machine-readable JSON.
         no_rich: Whether to use plain text for human-readable output.
+        project: Research project the run's session works in, pinned (``--project``).
 
     Returns:
         Run result exit code, or a failure code if preflight or execution fails.
@@ -710,6 +744,9 @@ def cmd_run(prompt: str, max_iter: int, *, json_mode: bool = False, no_rich: boo
             common.console.print(f"[dim]Prompt:[/dim] {preview}{suffix}\n")
     start = common.time.perf_counter()
     session_id = _ensure_session_id(prompt)
+    failed = _pin_project(session_id, project, json_mode=json_mode, no_rich=no_rich)
+    if failed is not None:
+        return failed
     result = _execute_prompt(
         prompt, max_iter, session_id=session_id, start=start, json_mode=json_mode, no_rich=no_rich,
     )
@@ -731,7 +768,7 @@ def cmd_run(prompt: str, max_iter: int, *, json_mode: bool = False, no_rich: boo
             else:
                 common.console.print(f"[dim]{hint}[/dim]")
     if result.get("run_id"):
-        tip = f"--show {result['run_id']}  |  --continue {result['run_id']} \"...\"  |  --code {result['run_id']}  |  --pine {result['run_id']}"
+        tip = f"show {result['run_id']}  |  --continue {result['run_id']} \"...\"  |  --code {result['run_id']}  |  --pine {result['run_id']}"
         if no_rich:
             print(tip)
         else:
@@ -746,6 +783,7 @@ def cmd_continue(
     *,
     json_mode: bool = False,
     no_rich: bool = False,
+    project: common.Optional[str] = None,
 ) -> int:
     """Continue an existing run or session trace with a new prompt.
 
@@ -755,6 +793,7 @@ def cmd_continue(
         max_iter: Maximum agent iterations for the follow-up.
         json_mode: Whether to emit machine-readable JSON.
         no_rich: Whether to use plain text for human-readable output.
+        project: Research project to attach, pinned (``--project``).
 
     Returns:
         Run result exit code, a usage error for an unknown run, or failure if execution produces no
@@ -776,6 +815,9 @@ def cmd_continue(
         prompt,
         session_id=run_id if session_trace_dir.exists() else f"run-{run_id}",
     )
+    failed = _pin_project(session_id, project, json_mode=json_mode, no_rich=no_rich)
+    if failed is not None:
+        return failed
     if not json_mode:
         if no_rich:
             print(f"Continue {run_id}: {prompt[:120]}\n")
@@ -802,8 +844,21 @@ def _handle_prompt_command(
     max_iter: int,
     json_mode: bool,
     no_rich: bool,
+    project: common.Optional[str] = None,
 ) -> int:
-    """Resolve a prompt and execute it."""
+    """Resolve a prompt and execute it.
+
+    Args:
+        prompt: Prompt text, or None.
+        prompt_file: File holding the prompt, or None.
+        max_iter: Maximum agent iterations.
+        json_mode: Whether to emit machine-readable JSON.
+        no_rich: Whether to use plain text.
+        project: Research project to work in (``--project``), or None.
+
+    Returns:
+        The run's exit code, or a usage error for a missing prompt.
+    """
     resolved_prompt, error_message = _read_prompt_source(prompt, prompt_file, no_rich=no_rich)
     if error_message:
         if json_mode:
@@ -818,7 +873,7 @@ def _handle_prompt_command(
         else:
             print("Prompt cannot be empty") if no_rich else common.console.print("[red]Prompt cannot be empty[/red]")
         return common.EXIT_USAGE_ERROR
-    return cmd_run(resolved_prompt, max_iter, json_mode=json_mode, no_rich=no_rich)
+    return cmd_run(resolved_prompt, max_iter, json_mode=json_mode, no_rich=no_rich, project=project)
 
 _PROPOSAL_TOOL_NAME = "propose_mandate_profiles"
 _PROPOSAL_ID_RE = common.re.compile(r'"proposal_id"\s*:\s*"(mp_[0-9a-f]{32})"')

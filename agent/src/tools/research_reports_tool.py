@@ -32,8 +32,9 @@ from backtest.loaders._http import (
     throttled_get,
 )
 from backtest.loaders.eastmoney_client import get_json, resolve_secid
-from src.data_gateway.reads import public_data_read
 from src.agent.tools import BaseTool
+from src.data_gateway.reads import public_data_read
+from src.tools.report_cells import optional_float as _to_number
 
 logger = logging.getLogger(__name__)
 
@@ -61,15 +62,17 @@ class ResearchReportsTool(BaseTool):
 
     name = "get_research_reports"
     description = (
-        "Fetch mainland A-share sell-side research coverage: recent broker "
-        "research reports (title, brokerage, analyst, publish date, rating) with "
-        "each broker's per-year EPS and PE forecasts from Eastmoney, plus the "
-        "market consensus (mean) EPS forecast per forward fiscal year from THS "
-        "(同花顺). Markets: China A-shares only (.SH / .SZ / .BJ). "
-        "Reports are filtered to the [beginTime, endTime] window (both optional, "
-        "defaulting to the trailing two years). "
-        'Example: {"code": "600519.SH", "limit": 10, '
-        '"beginTime": "20240101", "endTime": "20261231"}.'
+        "Fetch mainland A-share sell-side research coverage: recent broker research reports "
+        "(title, brokerage, analyst, publish date, rating) with each broker's per-year EPS and PE "
+        "forecasts from Eastmoney, plus the market consensus (mean) EPS forecast per forward "
+        "fiscal year from THS (Tonghuashun). Markets: China A-shares only (.SH / .SZ / .BJ). "
+        "Reports are filtered to the [beginTime, endTime] window (both optional, defaulting to "
+        "the trailing two years). Example: {\"code\": \"600519.SH\", \"limit\": 10, \"beginTime\": "
+        "\"20240101\", \"endTime\": \"20261231\"}."
+    )
+    catalog_summary = (
+        "Fetch A-share broker research reports with per-broker EPS/PE forecasts and consensus "
+        "EPS; China A-shares only."
     )
     parameters = {
         "type": "object",
@@ -385,16 +388,6 @@ def _clean_date(value: Any) -> str | None:
     if not isinstance(value, str) or not value.strip():
         return None
     return value.strip().split(" ", 1)[0]
-
-
-def _to_number(value: Any) -> float | None:
-    """Coerce a cell to ``float``, or ``None`` when absent/non-numeric."""
-    if value is None or value == "":
-        return None
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return None
 
 
 def _error(message: str) -> str:

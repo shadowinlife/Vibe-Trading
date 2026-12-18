@@ -1,12 +1,12 @@
-"""``vibe-trading paper step`` parity with REST and the Agent.
+"""``vibe-trading paper simulate`` parity with REST and the Agent.
 
-The CLI keeps exactly the existing ``paper`` command surface and forwards the
-caller-owned JSON file to the same ``run_paper_trade_step`` entry as the Agent
-tool and ``POST /api/paper-trade/step``. These tests invoke the repository's
-direct CLI seam (``add_parser`` + ``dispatch``), capture the printed document,
-and assert parsed-output and hash parity for legacy and pt-v2.0 calls, the same
-in-band error envelopes, and no command/flag expansion (no portfolio flag on
-``paper advance``, no ``--mode`` switch on ``paper step``).
+The CLI forwards the caller-owned JSON file through ``src.paper.service.write``
+to the same ``simulate`` entry as the Agent tool and ``POST /api/paper-accounts``
+(action="simulate"). These tests invoke the repository's direct CLI seam
+(``add_parser`` + ``dispatch``), capture the printed document, and assert
+parsed-output and hash parity for legacy and pt-v2.0 calls, the same in-band
+error envelopes, and no command/flag expansion (no portfolio flag on the
+saved-account commands, no ``--mode`` switch on ``paper simulate``).
 """
 
 from __future__ import annotations
@@ -26,9 +26,9 @@ from fastapi.testclient import TestClient
 from cli.commands.paper_trade import add_parser as add_paper_parser
 from cli.commands.paper_trade import dispatch as dispatch_paper
 from src.api import paper_trade_routes
-from src.tools.paper_trade import tool as tool_module
-from src.tools.paper_trade.portfolio.wire import compute_raw_input_hash
-from src.tools.paper_trade.tool import PaperTradeStepTool
+from src.paper.matching import simulation as tool_module
+from src.paper.matching.portfolio.wire import compute_raw_input_hash
+from src.tools.paper_account_tool import PaperTradeTool
 from tests.paper_trade_portfolio_fixture import valid_portfolio_payload
 
 _US_DAY = "2026-10-20"
@@ -146,7 +146,7 @@ def _legacy_loader(
 
 @pytest.fixture()
 def surfaces(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
-    real_step = tool_module.run_paper_trade_step
+    real_step = tool_module.simulate
     fetches: list[tuple[str, tuple[str, ...], str, str]] = []
     seen: list[Any] = []
 
@@ -171,20 +171,23 @@ def surfaces(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
             limits_client=None,
         )
 
-    monkeypatch.setattr(tool_module, "run_paper_trade_step", offline_step)
+    monkeypatch.setattr(tool_module, "simulate", offline_step)
     app = FastAPI()
     paper_trade_routes.register_paper_trade_routes(app)
+    app.dependency_overrides[paper_trade_routes.require_settings_write_auth] = lambda: None
     return SimpleNamespace(
         client=TestClient(app), fetches=fetches, app=app, seen=seen, real_step=real_step
     )
 
 
 def _agent(payload: dict[str, Any]) -> dict[str, Any]:
-    return json.loads(PaperTradeStepTool().execute(**payload))
+    return json.loads(PaperTradeTool().execute(action="simulate", simulation=payload))
 
 
 def _rest(client: TestClient, payload: dict[str, Any]) -> dict[str, Any]:
-    response = client.post("/api/paper-trade/step", json=payload)
+    response = client.post(
+        "/api/paper-accounts", json={"action": "simulate", "simulation": payload}
+    )
     assert response.status_code == 200, response.text
     return response.json()
 
@@ -206,11 +209,23 @@ def _cli(
         payload if isinstance(payload, str) else json.dumps(payload),
         encoding="utf-8",
     )
-    args = _paper_parser().parse_args(["paper", "step", str(path)])
+    args = _paper_parser().parse_args(["paper", "simulate", str(path)])
     exit_code = dispatch_paper(args)
     captured = capsys.readouterr()
     assert captured.err == ""
     return exit_code, json.loads(captured.out)
+
+
+def _service_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """The payload ``service.write`` hands to ``simulate`` for these fixtures.
+
+    Portfolio payloads pass through verbatim (F15 seam); legacy payloads get
+    the preview account_id only when the caller omitted one. The fixtures never
+    set interval/fill_model, so no other normalization applies.
+    """
+    if payload.get("mode") == "portfolio":
+        return dict(payload)
+    return {"account_id": "preview", **payload}
 
 
 def _canonical(document: dict[str, Any]) -> str:
@@ -243,7 +258,8 @@ def _parity(
     assert exit_code == expected_exit
     assert agent == rest == cli
     assert _digest(agent) == _digest(cli)
-    assert surfaces.seen[before:] == [payload, payload, payload]
+    expected = _service_payload(payload)
+    assert surfaces.seen[before:] == [expected, expected, expected]
     return SimpleNamespace(agent=agent, rest=rest, cli=cli, exit_code=exit_code)
 
 
@@ -292,7 +308,7 @@ def test_cli_pt_v2_portfolio_parity(surfaces, tmp_path, capsys) -> None:
             calendar_client=FakeCalendar((_PORTFOLIO_DAY,)),
         )
     )
-    assert parity.cli == baseline
+    assert parity.cli == {**baseline, "tool": "paper_trade"}
 
 
 # ── failure: the same declared envelope and exit code ──
@@ -317,7 +333,7 @@ def test_cli_error_envelope_parity(
     assert (parity.cli["error"]["reason"], parity.cli["error"]["path"]) == (reason, path)
     assert parity.cli["error"]["detail"].count("input_sha256=") == 1
     assert parity.cli["error"]["detail"].endswith(
-        f"; input_sha256={compute_raw_input_hash(payload)}"
+        f"; input_sha256={compute_raw_input_hash(_service_payload(payload))}"
     )
     assert surfaces.fetches == []
 
@@ -339,14 +355,14 @@ def test_cli_malformed_json_file_keeps_the_declared_error(tmp_path, capsys) -> N
     assert "Expecting" in reply["error"]
 
 
-# ── the command surface itself is unchanged ──
+# ── the command surface: unified simulate/reconcile, no portfolio expansion ──
 
 
-def test_paper_command_surface_is_unchanged() -> None:
+def test_paper_command_surface_has_no_portfolio_expansion() -> None:
     # mymain refactor marker: the public parser is assembled by the
     # command-family registry (cli.commands.parser), with the paper family
-    # registered through research_parser; this pin guards the unchanged
-    # ``paper`` command surface against that registry.
+    # registered through research_parser; this pin guards the unified ``paper``
+    # command surface against that registry.
     from cli.commands.parser import build_parser
 
     parser = build_parser()
@@ -363,46 +379,51 @@ def test_paper_command_surface_is_unchanged() -> None:
     )
 
     assert sorted(commands.choices) == [
-        "advance",
+        "attach",
+        "backtest",
+        "cancel",
+        "combine",
+        "compare",
         "create",
+        "daily",
+        "detach",
+        "fx",
+        "hide",
         "history",
+        "import",
         "list",
+        "order",
+        "reconcile",
+        "review",
+        "settle",
         "show",
-        "step",
+        "simulate",
+        "stop",
+        "strategies",
+        "switch",
+        "track",
     ]
-    assert not {"portfolio", "saved", "save"} & set(commands.choices)
+    assert not {"advance", "step", "portfolio", "saved", "save"} & set(commands.choices)
 
 
-def test_paper_step_accepts_no_mode_switch(tmp_path) -> None:
+def test_paper_simulate_accepts_no_mode_switch(tmp_path) -> None:
     path = tmp_path / "payload.json"
     path.write_text(json.dumps(_legacy_payload()), encoding="utf-8")
 
     with pytest.raises(SystemExit) as excinfo:
-        _paper_parser().parse_args(["paper", "step", str(path), "--mode", "portfolio"])
+        _paper_parser().parse_args(["paper", "simulate", str(path), "--mode", "portfolio"])
 
     assert excinfo.value.code == 2
 
 
-def test_paper_advance_rejects_portfolio_only_flags(tmp_path, capsys) -> None:
-    orders = tmp_path / "orders.json"
-    orders.write_text("[]", encoding="utf-8")
+def test_paper_simulate_rejects_portfolio_only_flags(tmp_path, capsys) -> None:
+    path = tmp_path / "payload.json"
+    path.write_text(json.dumps(_legacy_payload()), encoding="utf-8")
 
     for flag in ("--portfolio-state", "--base-currency", "--fx-snapshots"):
         with pytest.raises(SystemExit) as excinfo:
             _paper_parser().parse_args(
-                [
-                    "paper",
-                    "advance",
-                    "pf-account",
-                    "--revision",
-                    "0",
-                    "--to-date",
-                    _PORTFOLIO_DAY,
-                    "--orders",
-                    str(orders),
-                    flag,
-                    "{}",
-                ]
+                ["paper", "simulate", str(path), flag, "{}"]
             )
         assert excinfo.value.code == 2
 

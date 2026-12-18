@@ -10,21 +10,21 @@ from typing import Any
 
 import pytest
 
-from src.tools.paper_trade.portfolio.data import (
+from src.paper.matching.portfolio.data import (
     DataSnapshot,
     PreparedBucketData,
     PreparedPortfolioData,
     TargetBarValuation,
 )
-from src.tools.paper_trade.portfolio.fx import FxConversionEvent, FxRateBook
-from src.tools.paper_trade.portfolio.ledger import (
+from src.paper.matching.portfolio.fx import FxConversionEvent, FxRateBook
+from src.paper.matching.portfolio.ledger import (
     CashMovement,
     PortfolioLedger,
     PositionMovement,
     value_ledger,
 )
-from src.tools.paper_trade.portfolio.models import PortfolioRequest
-from src.tools.paper_trade.portfolio.orchestrator import (
+from src.paper.matching.portfolio.models import PortfolioRequest
+from src.paper.matching.portfolio.orchestrator import (
     STAGE_SEQUENCE,
     CallerDeclaredConversions,
     ExecutionCancellation,
@@ -38,9 +38,9 @@ from src.tools.paper_trade.portfolio.orchestrator import (
     ValuationStageResult,
     run_portfolio_orchestration,
 )
-from src.tools.paper_trade.portfolio.planner import PlanningMark
-from src.tools.paper_trade.portfolio.schema import parse_portfolio_request
-from src.tools.paper_trade.portfolio.sessions import BucketSession
+from src.paper.matching.portfolio.planner import PlanningMark
+from src.paper.matching.portfolio.schema import parse_portfolio_request
+from src.paper.matching.portfolio.sessions import BucketSession
 from tests.paper_trade_portfolio_fixture import valid_portfolio_payload
 
 AS_OF = datetime(2026, 11, 12, 12, tzinfo=timezone.utc)

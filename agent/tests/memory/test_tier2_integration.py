@@ -2,7 +2,7 @@
 
 Validates that enabling Tier 2 feature flags produces the expected
 hierarchical routing, semantic linking, FTS indexing, and compression
-behaviors through the real PersistentMemory / MemoryLifecycle / RememberTool
+behaviors through the real PersistentMemory / MemoryLifecycle
 stack.
 """
 
@@ -18,7 +18,6 @@ import pytest
 from src.config.accessor import reset_env_config
 from src.memory.persistent import PersistentMemory, MemoryEntry
 from src.memory.lifecycle import MemoryLifecycle
-from src.tools.remember_tool import RememberTool
 
 
 # ---------------------------------------------------------------------------
@@ -495,48 +494,6 @@ class TestCompressionGcTriggersDaily:
 # ---------------------------------------------------------------------------
 # 7. Recall includes related field when links enabled
 # ---------------------------------------------------------------------------
-
-
-class TestRecallIncludesRelatedField:
-    def test_recall_includes_related_field(self, tmp_path, monkeypatch):
-        """With VT_MEMORY_LINKS=true, recall JSON includes 'related' field."""
-        monkeypatch.setenv("VT_MEMORY_LINKS", "true")
-        # Disable quality to avoid dedup blocking
-        monkeypatch.setenv("VT_MEMORY_QUALITY", "false")
-        reset_env_config()
-
-        mem = PersistentMemory(tmp_path)
-        # Add 3 entries with strong overlap for link discovery
-        mem.add(
-            "alpha factor research",
-            "Alpha factor research involves constructing quantitative signals "
-            "from market microstructure data for systematic trading.",
-            "project",
-        )
-        mem.add(
-            "factor backtesting framework",
-            "The factor backtesting framework evaluates quantitative alpha "
-            "signals using historical market microstructure data.",
-            "project",
-        )
-        mem.add(
-            "market microstructure analysis",
-            "Market microstructure analysis reveals patterns in order flow "
-            "that inform quantitative alpha factor construction.",
-            "project",
-        )
-
-        tool = RememberTool(memory=mem)
-        result_json = tool.execute(action="recall", query="quantitative alpha factor")
-        result = json.loads(result_json)
-
-        assert result["status"] == "ok"
-        assert result["count"] >= 1
-        # At least one memory should have a "related" field
-        has_related = any("related" in m for m in result["memories"])
-        assert has_related, (
-            f"Expected at least one memory with 'related' field, got: {result['memories']}"
-        )
 
 
 # ---------------------------------------------------------------------------

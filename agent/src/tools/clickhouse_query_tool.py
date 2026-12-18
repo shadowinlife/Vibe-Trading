@@ -89,6 +89,7 @@ class ChQueryTool(BaseTool):
     """Run a guarded read-only SELECT against the ashare ClickHouse warehouse."""
 
     name = "ch_query"
+    catalog_summary = "Run a guarded read-only SELECT against ClickHouse under the dedicated LLM role."
     description = (
         "EXECUTE a constrained read-only SELECT against the ClickHouse A-share "
         "warehouse (database 'ashare', 139 tables). Safety model: connects only "

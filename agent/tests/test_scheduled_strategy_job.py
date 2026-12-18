@@ -14,7 +14,7 @@ import pytest
 
 from src.scheduled_research.models import ScheduledResearchJob
 from src.scheduled_research.service import build_job_from_draft, public_job
-from src.scheduled_research.store import CorruptStoreError, ScheduledResearchJobStore
+from src.scheduled_research.store import LegacyImportError, ScheduledResearchJobStore
 from src.scheduling.types import EXECUTOR_KINDS, is_executor_kind
 
 # A verbatim record as the model wrote it before strategy jobs existed: no
@@ -140,13 +140,13 @@ class TestStrategyJobModel:
     def test_strategy_job_persists_and_reloads(self, tmp_path: Path) -> None:
         store_path = tmp_path / "scheduled_research_jobs.json"
         job = _strategy_job(in_flight=_in_flight(kind="workflow", session_id="sess-1"))
-        ScheduledResearchJobStore(path=store_path).save({job.id: job})
+        ScheduledResearchJobStore(path=store_path).upsert(job)
 
         reloaded = ScheduledResearchJobStore(path=store_path).load()
 
         assert reloaded["strategy-job-1"] == job
         assert reloaded["strategy-job-1"].in_flight == job.in_flight
-        assert store_path.exists()
+        assert store_path.with_suffix(".db").exists()
         assert not list(tmp_path.glob("*.corrupt-*"))
 
     def test_strategy_source_and_failure_kind_roundtrip(self) -> None:
@@ -307,7 +307,7 @@ class TestFromDictRejectsAndQuarantines:
         with pytest.raises(ValueError, match="failure_kind"):
             ScheduledResearchJob.from_dict(raw)
 
-    def test_corrupt_strategy_row_quarantines_the_store(self, tmp_path: Path) -> None:
+    def test_corrupt_strategy_row_blocks_import_and_keeps_source(self, tmp_path: Path) -> None:
         store_path = tmp_path / "scheduled_research_jobs.json"
         broken = _strategy_job().to_dict()
         broken["in_flight"] = _in_flight(pid=4242)
@@ -315,13 +315,14 @@ class TestFromDictRejectsAndQuarantines:
             json.dumps({"schema_version": 1, "jobs": [broken]}), encoding="utf-8"
         )
 
-        with pytest.raises(CorruptStoreError) as exc_info:
+        # Upstream's SQLite import is fail-closed: a corrupt legacy row raises
+        # LegacyImportError and keeps the source in place (quarantining it would
+        # let the next startup accept an empty database).
+        with pytest.raises(LegacyImportError):
             ScheduledResearchJobStore(path=store_path).load()
 
-        assert not store_path.exists()
-        assert ".corrupt-" in exc_info.value.quarantined.name
-        assert exc_info.value.quarantined.exists()
-        assert list(tmp_path.glob("*.corrupt-*"))
+        assert store_path.exists()
+        assert not list(tmp_path.glob("*.corrupt-*"))
 
 
 class TestBuildJobFromDraft:

@@ -88,6 +88,7 @@ class PromoteStrategyTool(BaseTool):
     """Register a strategy draft and auto-evaluate a code strategy's run."""
 
     name = "promote_strategy"
+    catalog_summary = "Register a strategy draft into the library; code strategies are evaluated immediately."
     description = (
         "Register a strategy draft in the strategy library. A code strategy "
         "requires its source backtest run_dir and is evaluated immediately; a "
@@ -102,7 +103,7 @@ class PromoteStrategyTool(BaseTool):
                 "description": "Strategy spec: name, kind, thesis, universe, inputs, steps, output_contract, failure_handling.",
             },
             "run_dir": {"type": "string", "description": "Source backtest run directory; required for kind=code."},
-            "demo": {"type": "boolean", "default": False},
+            "demo": {"type": "boolean", "default": False, "description": "Promote the bundled demo strategy instead of a caller spec."},
         },
         "required": ["spec"],
     }
@@ -152,6 +153,7 @@ class EvaluateStrategyTool(BaseTool):
     """Re-run the gate that matches a strategy's kind."""
 
     name = "evaluate_strategy"
+    catalog_summary = "Re-run the kind-matched readiness gate and persist the version-bound verdict."
     description = (
         "Evaluate one strategy and persist the version-bound verdict. Code "
         "strategies use the deterministic backtest gate; workflow strategies "
@@ -219,6 +221,7 @@ class ListStrategyLibraryTool(BaseTool):
     """List library strategies with filters and pagination."""
 
     name = "list_strategy_library"
+    catalog_summary = "Browse the strategy library with readiness filters and paging."
     description = (
         "List strategies in the library, newest first, with pagination. Filter "
         "by kind, readiness, a case-insensitive name substring, or demo "
@@ -230,9 +233,9 @@ class ListStrategyLibraryTool(BaseTool):
             "kind": {"type": "string", "enum": ["code", "workflow"]},
             "readiness": {"type": "string", "enum": ["draft", "needs_work", "reviewing", "ready", "rejected"]},
             "q": {"type": "string", "description": "Case-insensitive name substring."},
-            "limit": {"type": "integer", "default": 50, "minimum": 1, "maximum": _MAX_PAGE},
-            "offset": {"type": "integer", "default": 0, "minimum": 0},
-            "include_demo": {"type": "boolean", "default": True},
+            "limit": {"type": "integer", "default": 50, "minimum": 1, "maximum": _MAX_PAGE, "description": "Page size: maximum rows returned."},
+            "offset": {"type": "integer", "default": 0, "minimum": 0, "description": "Rows to skip from the start of the matched list."},
+            "include_demo": {"type": "boolean", "default": True, "description": "Include the bundled demo strategy in the listing."},
         },
     }
     repeatable = True
@@ -279,6 +282,7 @@ class ScheduleStrategyTool(BaseTool):
     """Create a strategy schedule in the RM control plane; never write locally."""
 
     name = "schedule_strategy"
+    catalog_summary = "Prepare a schedule proposal for a ready strategy; workflow jobs need human confirmation."
     description = (
         "Create a schedule for a ready strategy through the RM control plane. "
         "Kind is cron, interval or daily; returns the RM schedule id, the next "

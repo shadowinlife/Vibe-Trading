@@ -13,11 +13,11 @@ import math
 
 import pytest
 
-from src.tools.paper_trade import engine
-from src.tools.paper_trade.portfolio.orchestrator import OrchestrationError
-from src.tools.paper_trade.portfolio.schema import PortfolioRequestError
-from src.tools.paper_trade.portfolio.sessions import PortfolioSessionError
-from src.tools.paper_trade.portfolio.wire import (
+from src.paper.matching import engine
+from src.paper.matching.portfolio.orchestrator import OrchestrationError
+from src.paper.matching.portfolio.schema import PortfolioRequestError
+from src.paper.matching.portfolio.sessions import PortfolioSessionError
+from src.paper.matching.portfolio.wire import (
     INPUT_HASH_MARKER,
     PortfolioWireError,
     build_error_from_exception,

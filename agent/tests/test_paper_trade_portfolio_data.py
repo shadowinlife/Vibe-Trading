@@ -8,10 +8,10 @@ from datetime import date, datetime, timezone
 import pandas as pd
 import pytest
 
-from src.tools.paper_trade import engine
-from src.tools.paper_trade.portfolio.data import preflight_portfolio_data
-from src.tools.paper_trade.portfolio.models import Market, MarketSession
-from src.tools.paper_trade.portfolio.sessions import (
+from src.paper.matching import engine
+from src.paper.matching.portfolio.data import preflight_portfolio_data
+from src.paper.matching.portfolio.models import Market, MarketSession
+from src.paper.matching.portfolio.sessions import (
     BucketSession,
     PortfolioSessionError,
     PortfolioSessions,

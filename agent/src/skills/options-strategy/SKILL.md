@@ -2,6 +2,7 @@
 name: options-strategy
 description: "Options backtesting with OptionsSignalEngine: config, Black-Scholes pricing and Greeks for equity and crypto options. Use to backtest an options strategy."
 category: asset-class
+tools: [options_pricing]
 ---
 
 ## Purpose
@@ -76,9 +77,19 @@ Iron Condor opening signal:
 }
 ```
 
-Ready-made engines for covered call, cash-secured put, iron condor,
-vol-gated short strangle and protective put live in
-`example_signal_engine.py` next to this file.
+Copy `example_signal_engine.py` to `code/signal_engine.py`. Set
+`signal_parameters.strategy` to `iron_condor` (default), `cash_secured_put`,
+`vol_gated_strangle`, `covered_call` or `protective_put`. These daily examples
+size positions from decision prices. Match the run's capital, commission,
+rate and volatility assumptions in `signal_parameters`. They use synthetic
+maturities and a unit multiplier. The last two approximate shares with a
+near-zero-strike call expiring 50 years after the first bar. Any run with
+`margin_enabled` disabled assumes unconstrained buying power.
+
+The simulator calls a fresh strategy on history through each underlying's
+last observed bar of the day. Return an empty list during insufficient warmup.
+Only instructions dated for that decision are accepted. Set expiries from
+known contract terms or a calendar. Future rows and the run's end are unavailable.
 
 ## `config.json` Format
 
@@ -106,7 +117,7 @@ Key fields:
 - `options_config.risk_free_rate`: risk-free rate, default `0.05`
 - `options_config.iv_source`: volatility source, currently supports `"historical"` (30-day rolling historical volatility computed from underlying closes)
 - `options_config.contract_multiplier`: contract multiplier, default `1.0`
-- `options_config.same_day_fill`: `false` (default) fills a signal dated T on the next bar's close; `true` restores the legacy same-date fill (signal and fill share T's close and IV)
+- `options_config.same_day_fill`: `false` (default) fills a signal dated T on its underlying's own next bar close; `true` restores the legacy same-date fill (signal and fill share the underlying's T close and IV). Dates come from the underlying's own bars, not from other codes in the run: a signal dated a day its underlying has no bar is recorded as a `reject` (`underlying has no bar on the signal date`), and an open whose fill bar falls after expiry is rejected (`option expired before the fill bar`)
 - `options_config.default_iv`: volatility used for bars without a full rolling window (warm-up and NaN gaps), default `0.3`; must be finite and positive
 
 ## BS Model Principles

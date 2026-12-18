@@ -1,6 +1,6 @@
 """Public cn_a limits resolution for portfolio mode (D6-② tool seam, TDD).
 
-``run_paper_trade_step(mode="portfolio")`` must resolve the cn_a limits client
+``simulate(mode="portfolio")`` must resolve the cn_a limits client
 from the SAME shared ClickHouse connector probe the calendar/bars legs use
 (``_default_cn_a_connector``), mirroring the single-market ``_resolve_clients``
 semantics: cn_a gets ``ClickHouseLimitsClient(connector)`` when the probe
@@ -27,15 +27,15 @@ import pandas as pd
 import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 
-from src.tools.paper_trade import tool as tool_module
-from src.tools.paper_trade.limits_cn_a import (
+from src.paper.matching import simulation as tool_module
+from src.paper.matching.limits_cn_a import (
     PROV_LIMITS_HEURISTIC,
     PROV_LIMITS_TABLE,
     PROV_ST_ROW,
     ClickHouseLimitsClient,
 )
-from src.tools.paper_trade.portfolio.schema import load_portfolio_contract_schema
-from src.tools.paper_trade.tool import run_paper_trade_step
+from src.paper.matching.portfolio.schema import load_portfolio_contract_schema
+from src.paper.matching.simulation import simulate
 from tests.test_paper_trade_portfolio_limits import (
     CN_SYMBOL,
     DAY,
@@ -89,7 +89,7 @@ class FakeSTConnector:
 
 
 def _run_public(**seams: Any) -> str:
-    return run_paper_trade_step(
+    return simulate(
         _payload(),
         loader=_loaders(),
         ch_client=None,

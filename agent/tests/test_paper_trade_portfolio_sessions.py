@@ -7,7 +7,7 @@ from datetime import date, datetime, timezone
 
 import pytest
 
-from src.tools.paper_trade.portfolio.data import (
+from src.paper.matching.portfolio.data import (
     BucketMarketData,
     CalendarCoverage,
     DataSnapshot,
@@ -15,7 +15,7 @@ from src.tools.paper_trade.portfolio.data import (
     PriorMark,
     prepare_portfolio_data,
 )
-from src.tools.paper_trade.portfolio.models import (
+from src.paper.matching.portfolio.models import (
     Market,
     MarketSession,
     PortfolioBucket,
@@ -25,7 +25,7 @@ from src.tools.paper_trade.portfolio.models import (
     PortfolioState,
     TargetWeight,
 )
-from src.tools.paper_trade.portfolio.sessions import resolve_portfolio_sessions
+from src.paper.matching.portfolio.sessions import resolve_portfolio_sessions
 
 AS_OF = datetime(2026, 1, 5, 18, tzinfo=timezone.utc)
 TRADE_DATE = date(2026, 1, 5)

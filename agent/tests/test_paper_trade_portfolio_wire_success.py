@@ -18,7 +18,7 @@ from decimal import Decimal
 
 import pytest
 
-from src.tools.paper_trade.portfolio.wire import (
+from src.paper.matching.portfolio.wire import (
     PortfolioWireError,
     build_success_payload,
     dumps_payload,
@@ -143,8 +143,8 @@ def test_canceled_orders_serialize_complete_false_with_bucket_and_plan_ids(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Given a matcher that cancels every planned order at session end.
-    from src.tools.paper_trade.portfolio import step as step_module
-    from src.tools.paper_trade.portfolio.orchestrator import (
+    from src.paper.matching.portfolio import step as step_module
+    from src.paper.matching.portfolio.orchestrator import (
         ExecutionCancellation,
         ExecutionOutcome,
     )

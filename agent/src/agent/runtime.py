@@ -49,6 +49,9 @@ from src.product.write_directives import WriteTargetState
 from src.providers.chat import ChatLLM
 from src.providers.response import ProviderStreamError, reported_model_source
 from src.providers.session_context import bind_llm_session_id, reset_llm_session_id
+from src.projects.session import DEFAULT_ATTACH_POLICY, SessionProject, attach_policy
+from src.projects.session import bind as bind_session_project
+from src.projects.session import unbind as unbind_session_project
 from src.session.compaction import ContextCompactor
 from src.session.request import SessionRequest
 from src.tools.background_tools import get_background_manager
@@ -58,6 +61,32 @@ RUNS_DIR = get_runs_dir()
 SESSIONS_DIR = get_sessions_dir()
 
 logger = logging.getLogger(__name__)
+
+
+def _compacted_since(trace: Any, turn_id: str | None) -> bool:
+    """Whether a compaction item follows the start of ``turn_id`` in the thread.
+
+    Args:
+        trace: The turn's recorder.
+        turn_id: Turn whose user message last carried the project summary.
+
+    Returns:
+        True when the history that held the summary was compacted, or the turn
+        is no longer in the thread (a fork); False when there is no summary turn.
+    """
+    if not turn_id:
+        return False
+    runtime = getattr(trace, "_runtime", None)
+    thread = getattr(runtime, "thread", None)
+    if thread is None:
+        return False
+    seen = False
+    for item in thread.read():
+        if item.type == "turn_start" and item.turn_id == turn_id:
+            seen = True
+        elif seen and item.type == "compaction":
+            return True
+    return not seen
 
 
 class AgentRuntime:
@@ -152,14 +181,9 @@ class AgentRuntime:
         self.tools = ToolExecution(self.tool_env, self.replay, self.delivery, self.invocation,
                                    self.activity.cancel, self._context_compactor._context_budget,
                                    self._context_compactor._prompt_tokens)
-        for name, method, callback in (
-            ("run_swarm", "bind_turn_cancel", self.activity.cancel),
-            ("run_swarm", "bind_turn_usage", self.usage.capture_swarm_usage),
-            ("spawn_agent", "set_usage_callback", self.usage.record_subagent),
-        ):
-            bind = getattr(self.registry.get(name), method, None)
-            if callable(bind):
-                bind(callback)
+        bind = getattr(self.registry.get("spawn_agent"), "set_usage_callback", None)
+        if callable(bind):
+            bind(self.usage.record_subagent)
 
     def request_backoff(self, streak: int) -> float:
         """Calculate the retry delay for this host.
@@ -212,10 +236,16 @@ class AgentRuntime:
         """
         token = bind_llm_session_id(session_id)
         result = None
+        self._session_project_token = None
         try:
             result = self._run_bound(user_message, history, session_id)
             return result
         finally:
+            if self._session_project_token is not None:
+                # A save that timed out and finishes late must not change a later turn.
+                self._session_project.seal()
+                unbind_session_project(self._session_project_token)
+                self._session_project_token = None
             hooks = getattr(self, "_hooks", None)
             if hooks is not None:
                 thread = self._conversation.thread
@@ -238,7 +268,10 @@ class AgentRuntime:
                     summary=outcome.get("content"), error=outcome.get("reason"),
                 )
             reset_llm_session_id(token)
-            if result is None or result.get("status") not in {"success", "waiting_user"}:
+            # A notification-only turn owns no tools. A failed summary must
+            # leave independent tasks intact. Explicit cancel still stops them.
+            wake = getattr(self._conversation.thread, "background_wake", False) is True
+            if not wake and (result is None or result.get("status") not in {"success", "waiting_user"}):
                 self._background_manager.cancel_all()
 
     def _run_bound(self, user_message: str, history: Optional[list[ModelMessage]] = None, session_id: str = "") -> Dict[str, Any]:
@@ -361,6 +394,7 @@ class AgentRuntime:
         )
         trace.prepare_workspace(run_dir)
 
+        session_bound = self._local_thread_path is None and bool(session_id)
         self.tool_env.data_window = UserDataWindow.parse(user_message)
         # History only narrows constraints and cannot carry authorization.
         self.tool_env.identity = IdentityLedger(
@@ -373,10 +407,19 @@ class AgentRuntime:
             seed_prompt_symbols=trace.queued_input_id is None and trace.answer_to_question_id is None,
             restored_state=(trace.identity_state if self._local_thread_path is None else None),
         )
+        self._session_project = SessionProject(
+            session_id if session_bound else None, trace.turn_id,
+            policy=attach_policy(session_id, SESSIONS_DIR) if session_bound else DEFAULT_ATTACH_POLICY,
+            state=getattr(trace, "project_state", None) if session_bound else None,
+            export_identity=self.tool_env.identity.export_state,
+        )
+        self._session_project_token = bind_session_project(self._session_project)
 
         context = ContextBuilder(self.registry, self.memory,
                                   persistent_memory=self._persistent_memory,
-                                  instruction_launch_dir=self.instruction_launch_dir)
+                                  instruction_launch_dir=self.instruction_launch_dir,
+                                  session_project=self._session_project if session_bound else None,
+                                  summary_compacted=_compacted_since(trace, self._session_project.summary_turn))
         goal_context, active_goal_id = get_current_goal_context(session_id) if session_id else ("", None)
         llm_user_message = user_message
         if goal_context:
@@ -384,7 +427,12 @@ class AgentRuntime:
                 f"{goal_context}\n\n"
                 f"<user-message>\n{user_message}\n</user-message>"
             )
-        if self._system_prompt is None:
+        if getattr(trace, "background_wake", False) is True:
+            # A wake reports evidence only. Never replay tool definitions, past
+            # tool results or assistant reasoning into this single model call.
+            messages = context.build_background_messages(user_message, trace.user_history, trace.lookup_results)
+            recorded_user = messages[-1]
+        elif self._system_prompt is None:
             messages = context.build_messages(llm_user_message, history)
             recorded_user = messages[-1]
         else:

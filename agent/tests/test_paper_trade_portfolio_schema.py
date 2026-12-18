@@ -16,7 +16,7 @@ from typing import Literal, TypeAlias, assert_never
 import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 
-from src.tools.paper_trade.portfolio.models import (
+from src.paper.matching.portfolio.models import (
     BucketResult,
     JsonValue,
     PortfolioErrorResult,
@@ -24,7 +24,7 @@ from src.tools.paper_trade.portfolio.models import (
     PortfolioIssue,
     PortfolioResult,
 )
-from src.tools.paper_trade.portfolio.schema import (
+from src.paper.matching.portfolio.schema import (
     CONTRACT_PATH,
     PortfolioRequestError,
     load_portfolio_contract_schema,

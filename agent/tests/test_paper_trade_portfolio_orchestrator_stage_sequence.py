@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 
-from src.tools.paper_trade.portfolio.ledger import PortfolioLedger
-from src.tools.paper_trade.portfolio.orchestrator import (
+from src.paper.matching.portfolio.ledger import PortfolioLedger
+from src.paper.matching.portfolio.orchestrator import (
     STAGE_SEQUENCE,
     OrchestrationAdapters,
     OrchestrationError,

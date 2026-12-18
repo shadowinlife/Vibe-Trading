@@ -21,6 +21,7 @@ the per-leg vol every pricing site must agree on.
 import json
 import math
 import sys
+from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -29,6 +30,8 @@ import numpy as np
 import pandas as pd
 
 from backtest.engines.base import _run_card_data_sources, evaluation_start_index
+from backtest.signal_timing import verified_signals
+from backtest.metric_keys import validate_metric_keys
 from backtest.metrics import effective_bars_per_year, period_returns
 from src.quantlib.options import bs_greeks, bs_price, normalise_option_type
 
@@ -261,6 +264,8 @@ def run_options_backtest(
     iv_skew = options_cfg.get("iv_skew", 0.0)         # v2: smile skew param (0 = flat)
     iv_curvature = options_cfg.get("iv_curvature", 0.0)  # v2: smile curvature
     same_day_fill = options_cfg.get("same_day_fill", False)
+    if not isinstance(same_day_fill, bool):
+        raise ValueError("options_config.same_day_fill must be a boolean")
     default_iv = options_cfg.get("default_iv", 0.3)
     if not math.isfinite(default_iv) or default_iv <= 0.0:
         raise ValueError("options_config.default_iv must be a finite, positive float")
@@ -285,33 +290,31 @@ def run_options_backtest(
             df["close"], default_iv=default_iv, bars_per_year=bars_per_year
         )
 
-    # Generate trade signals
-    signals = engine.generate(data_map)
-
     # Build trading date sequence
+    if len({frame.index.tz is None for frame in data_map.values()}) > 1:
+        raise ValueError("Cannot align option bars with and without time zones")
     all_dates = set()
     for df in data_map.values():
         all_dates.update(df.index)
     full_dates = sorted(all_dates)
 
-    # Warm-up bars primed the signal engine above; from here they do not exist,
-    # so nothing they contain reaches a fill, the equity curve or a metric. The
-    # full range stays available for the previous-bar lookup, so a signal dated
-    # the last warm-up bar fills on the first evaluated bar -- the equity
-    # engines' convention (the warm-up cut is applied after the signal shift).
-    warmup_end = evaluation_start_index(config, pd.DatetimeIndex(full_dates))
+    # The last warmup decision can fill on the first evaluated bar. Use
+    # instants to align mixed clocks, keeping local dates for each decision.
+    mixed_zones = len({str(frame.index.tz) for frame in data_map.values()}) > 1
+    clock = pd.to_datetime(full_dates, utc=True) if mixed_zones else pd.DatetimeIndex(full_dates)
+    warmup_end = evaluation_start_index(config, clock)
     dates = full_dates[warmup_end:]
-
-    # Index signals by date
-    signal_by_date: Dict[str, List[Dict[str, Any]]] = {}
-    for sig in signals:
-        d = sig.get("date", "")
-        signal_by_date.setdefault(d, []).append(sig)
+    fills_by_bar, unpriced_by_bar = _schedule_instructions(
+        engine, data_map, codes[0] if codes else "", dates, full_dates, same_day_fill
+    )
 
     # Day-by-day simulation
     cash = float(initial_cash)
     positions: List[OptionPosition] = []
     trade_records: List[Dict[str, Any]] = []
+    # Reject rows that refused an open leg; a refused close is a reject row
+    # too but must not count as a rejected open.
+    rejected_opens = 0
     greeks_records: List[Dict[str, Any]] = []
     equity_records: List[Dict[str, Any]] = []
 
@@ -342,25 +345,9 @@ def run_options_backtest(
             ) * abs(pos.qty) * contract_multiplier
         return total
 
-    for idx, current_date in enumerate(dates):
-        full_idx = idx + warmup_end
+    for current_date in dates:
         ts = pd.Timestamp(current_date)
         date_str = str(ts.date()) if hasattr(ts, "date") else str(ts)
-        # Signals are dated the bar they were computed on and priced/filled on
-        # the next bar's close, executed end-of-day on the bar after the
-        # decision (#1293). Equity engines fill the next bar's open; the
-        # options engine deliberately fills the next close because signals are
-        # computed on end-of-day data. A signal dated the last warm-up bar
-        # fills on the first evaluated bar, matching the equity convention;
-        # only signals dated before the very first loaded bar can never fill.
-        # Set options_config.same_day_fill to price a signal on its own date.
-        if same_day_fill:
-            signal_date = date_str
-        elif full_idx > 0:
-            prev = pd.Timestamp(full_dates[full_idx - 1])
-            signal_date = str(prev.date()) if hasattr(prev, "date") else str(prev)
-        else:
-            signal_date = None
 
         # 1. Get underlying price and IV for the current day
         spot_prices: Dict[str, float] = {}
@@ -419,9 +406,27 @@ def run_options_backtest(
                     })
                     positions.remove(pos)
 
-        # 3. Execute the prior bar's signals at today's prices
-        day_signals = signal_by_date.get(signal_date, []) if signal_date else []
-        for sig in day_signals:
+        # 3. Refuse instructions dated this bar that their underlying did not
+        # trade, then execute those whose underlying closes on this bar
+        for sig in unpriced_by_bar.get(ts, []):
+            underlying = sig.get("underlying", codes[0] if codes else "")
+            for leg in sig.get("legs", []):
+                if sig.get("action", "") == "open":
+                    rejected_opens += 1
+                trade_records.append({
+                    "timestamp": date_str,
+                    "code": underlying,
+                    "option_type": normalise_option_type(leg.get("type", "call")),
+                    "strike": leg.get("strike"),
+                    "expiry": leg.get("expiry", ""),
+                    "side": "reject",
+                    "price": 0.0,
+                    "qty": leg.get("qty", 1),
+                    "pnl": 0.0,
+                    "entry_date": date_str,
+                    "reason": "underlying has no bar on the signal date",
+                })
+        for sig in fills_by_bar.get(ts, []):
             action = sig.get("action", "")
             legs = sig.get("legs", [])
             underlying = sig.get("underlying", codes[0] if codes else "")
@@ -445,6 +450,25 @@ def run_options_backtest(
                 adj_iv = leg_iv(spot, strike, iv_val, iv_skew, iv_curvature)
                 opt_price = bs_price(spot, strike, T, risk_free_rate, adj_iv, leg_type)
 
+                if action == "open" and _time_until_expiry(expiry_ts, ts, calendar_tz) < pd.Timedelta(0):
+                    # The underlying's next close came after expiry: the
+                    # contract no longer exists to be bought or written.
+                    rejected_opens += 1
+                    trade_records.append({
+                        "timestamp": date_str,
+                        "code": underlying,
+                        "option_type": leg_type,
+                        "strike": strike,
+                        "expiry": expiry,
+                        "side": "reject",
+                        "price": 0.0,
+                        "qty": qty,
+                        "pnl": 0.0,
+                        "entry_date": date_str,
+                        "reason": "option expired before the fill bar",
+                    })
+                    continue
+
                 if action == "open":
                     # Open: long pays premium, short receives premium
                     abs_cost = opt_price * abs(qty) * contract_multiplier
@@ -464,6 +488,7 @@ def run_options_backtest(
                                 >= posted + leg_margin
                             )
                         if not affordable:
+                            rejected_opens += 1
                             trade_records.append({
                                 "timestamp": date_str,
                                 "code": underlying,
@@ -646,9 +671,7 @@ def run_options_backtest(
         metrics["options_margin_hold"] = round(
             float(equity_df["margin_hold"].iloc[-1]), 4
         )
-        metrics["options_rejected_opens"] = sum(
-            1 for record in trade_records if record.get("side") == "reject"
-        )
+        metrics["options_rejected_opens"] = rejected_opens
 
     # Write artifacts
     out = run_dir / "artifacts"
@@ -665,6 +688,7 @@ def run_options_backtest(
         out / "trades.csv", index=False)
 
     pd.DataFrame(greeks_records).to_csv(out / "greeks.csv", index=False)
+    validate_metric_keys(metrics)
     pd.DataFrame([metrics]).to_csv(out / "metrics.csv", index=False)
 
     from backtest.frozen import serialize_calendar_timezone
@@ -705,6 +729,52 @@ def run_options_backtest(
 
 
 # ─── Helpers ─────────────────────────────────────────────────────────────────
+
+
+def _schedule_instructions(engine, frames, default_code, dates, timeline, same_day):
+    """Accept each dated decision only at its underlying's own last bar that day.
+
+    Use future timestamps only to route a committed instruction to a fill.
+    The strategy sees private, completed prefixes, including warmup. A later
+    invocation cannot add, revise or cancel an earlier decision.
+    """
+    fills, missing = {}, {}
+    if not dates:
+        return fills, missing
+    closes = {}
+    cutoffs = set()
+    for code, frame in frames.items():
+        index = frame.index
+        if not index.is_monotonic_increasing or not index.is_unique or index.hasnans:
+            raise ValueError(f"Option history needs unique increasing bar times for {code}")
+        local = {bar.date().isoformat(): i for i, bar in enumerate(index)}
+        closes[code] = local
+        cutoffs.update(index[i] for i in local.values())
+    # Preserve explicit refusals on days only another underlying traded.
+    union_close = {bar.date().isoformat(): bar for bar in timeline}
+    cutoffs.update(union_close.values())
+    for cutoff in sorted(cutoffs):
+        history = {}
+        for code, frame in frames.items():
+            end = frame.index.searchsorted(cutoff, side="right")
+            prefix = frame.iloc[:end].copy()
+            prefix.index = prefix.index.copy(deep=True)
+            history[code] = prefix
+        for sig in verified_signals(engine, history, options=True):
+            code = sig.get("underlying", default_code)
+            day = sig.get("date", "")
+            i = closes.get(code, {}).get(day)
+            if i is None:
+                if cutoff >= dates[0] and union_close.get(day) == cutoff:
+                    missing.setdefault(cutoff, []).append(deepcopy(sig))
+                continue
+            index = frames[code].index
+            if index[i] != cutoff:
+                continue
+            j = i if same_day else i + 1
+            if j < len(index) and index[j] >= dates[0]:
+                fills.setdefault(index[j], []).append(deepcopy(sig))
+    return fills, missing
 
 
 def _find_matching_position(

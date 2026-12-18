@@ -174,19 +174,13 @@ class TestEnvConfigDefaults:
 
     def test_swarm_defaults(self) -> None:
         c = EnvConfig()
-        assert c.swarm.swarm_worker_timeout == 300
-        assert c.swarm.swarm_worker_max_iter == 50
         assert c.swarm.swarm_max_workers == 4
-        assert c.swarm.swarm_timeout == 1800
+        assert c.swarm.swarm_handoff_max_file_bytes == 64 * 1024 * 1024
         assert c.swarm.swarm_heartbeat_interval_s == 3.0
-        assert c.swarm.swarm_stream_retry_delay_s == 1.0
-        assert c.swarm.swarm_worker_retry_base_delay_s == 1.0
-        assert c.swarm.swarm_worker_retry_max_delay_s == 30.0
-        assert c.swarm.swarm_grounding_max_symbols == 8
 
     def test_agent_tuning_defaults(self) -> None:
         c = EnvConfig()
-        assert c.agent_tuning.token_threshold == 40000
+        assert not hasattr(c.agent_tuning, "token_threshold")
         assert c.agent_tuning.vibe_trading_agent_max_iterations == 50
         assert c.agent_tuning.vt_heartbeat_interval_s == 3.0
         assert c.agent_tuning.vt_reasoning_delta_min_interval_s == 1.0
@@ -196,7 +190,7 @@ class TestEnvConfigDefaults:
         assert c.agent_tuning.vibe_trading_sse_timeout == 90
         assert c.agent_tuning.content_filter_warning_threshold == 0.05
         assert c.agent_tuning.vibe_trading_enable_advisory is False
-        assert c.agent_tuning.vibe_trading_enable_scheduler is False
+        assert c.agent_tuning.vibe_trading_enable_scheduler is True
         assert c.agent_tuning.vibe_contextual_identity_constraints is True
         assert c.agent_tuning.vibe_trading_scheduler_max_consecutive_failures == 3
         assert c.agent_tuning.vibe_trading_scheduler_retry_base_delay_ms == 60_000
@@ -240,10 +234,10 @@ class TestEnvConfigTypeCoercion:
         c = EnvConfig()
         assert c.llm.timeout_seconds == 120
 
-    def test_invalid_token_threshold_falls_back_to_default(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_deprecated_token_threshold_is_ignored(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("TOKEN_THRESHOLD", "abc")
         c = EnvConfig()
-        assert c.agent_tuning.token_threshold == 40000
+        assert not hasattr(c.agent_tuning, "token_threshold")
 
     @pytest.mark.parametrize("value", ["not_a_number", "", "1.5", "NaN", "Infinity"])
     def test_invalid_optional_int_falls_back_to_default(self, monkeypatch: pytest.MonkeyPatch, value: str) -> None:
@@ -591,6 +585,14 @@ class TestGetEnvValue:
     ) -> None:
         monkeypatch.delenv("DYNAMIC_PROVIDER_API_KEY", raising=False)
         assert get_env_value("DYNAMIC_PROVIDER_API_KEY", "fallback") == "fallback"
+
+    def test_optional_default_preserves_missing_empty_and_fresh_values(self, monkeypatch) -> None:
+        monkeypatch.delenv("PROCESSOR_ARCHITECTURE", raising=False)
+        assert get_env_value("PROCESSOR_ARCHITECTURE", None) is None
+        monkeypatch.setenv("PROCESSOR_ARCHITECTURE", "")
+        assert get_env_value("PROCESSOR_ARCHITECTURE", None) == ""
+        monkeypatch.setenv("PROCESSOR_ARCHITECTURE", "ARM64")
+        assert get_env_value("PROCESSOR_ARCHITECTURE", None) == "ARM64"
 
 
 # ===================================================================

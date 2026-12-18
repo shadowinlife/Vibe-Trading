@@ -270,8 +270,11 @@ def _compute_profile(df: pd.DataFrame) -> dict[str, Any]:
     div_rows = df[df["side"] == "dividend"]
     dividend_amounts = div_rows["amount"]
     dividends_by_currency: dict[str, float] = {}
-    for symbol, amount in div_rows.groupby("symbol")["amount"].sum().items():
+    dividend_fees: dict[str, float] = {}
+    for symbol, amounts in div_rows.groupby("symbol")[["amount", "fee"]].sum().iterrows():
+        amount = amounts["amount"]
         cur = code_currency(symbol)
+        dividend_fees[cur] = dividend_fees.get(cur, 0.0) + float(amounts["fee"])
         dividends_by_currency[cur] = (
             dividends_by_currency.get(cur, 0.0) + float(amount)
         )
@@ -309,7 +312,7 @@ def _compute_profile(df: pd.DataFrame) -> dict[str, Any]:
             round(avg_win / abs(avg_loss), 2) if avg_loss
             else float("inf") if avg_win else 0.0
         )
-        pnl_by_currency[currency] = round(float(pnl.sum()) + dividends_by_currency.get(currency, 0.0), 2)
+        pnl_by_currency[currency] = round(float(pnl.sum()) + dividends_by_currency.get(currency, 0.0) - dividend_fees.get(currency, 0.0), 2)
         # The realized-PnL curve starts at zero, before the first close.
         # Otherwise a losing first trade becomes the peak and disappears.
         cumulative = pnl.cumsum()
@@ -791,12 +794,15 @@ class TradeJournalTool(FileBoundTool, BaseTool):
 
     name = "analyze_trade_journal"
     description = (
-        "Analyze a user's trade journal (CSV/Excel broker export). "
-        "Parses 同花顺/东方财富/富途/generic formats. Returns: "
-        "(1) trading profile — holding days, frequency, win rate, PnL ratio, "
-        "top symbols, market/hourly distribution; "
-        "(2) behavior diagnostics — disposition effect, overtrading, chasing "
-        "momentum, anchoring (each with severity + numeric evidence)."
+        "Analyze a user's trade journal (CSV/Excel broker export). Parses "
+        "Tonghuashun/Eastmoney/Futu/generic formats. Returns: (1) trading profile — holding days, "
+        "frequency, win rate, PnL ratio, top symbols, market/hourly distribution; (2) behavior "
+        "diagnostics — disposition effect, overtrading, chasing momentum, anchoring (each with "
+        "severity + numeric evidence)."
+    )
+    catalog_summary = (
+        "Parse a broker trade-journal export into a trading profile and behavior diagnostics such "
+        "as the disposition effect."
     )
     parameters = {
         "type": "object",

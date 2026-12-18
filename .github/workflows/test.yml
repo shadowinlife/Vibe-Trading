@@ -150,6 +150,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.change-scope.outputs.scope == 'full'
 
+      # Desk A/B tests use git archive on the original D1 implementation.
+      # Keep the checkout shallow and fetch just that extra snapshot.
+      - name: Fetch the pinned Desk comparison revision
+        if: needs.change-scope.outputs.scope == 'full'
+        run: git fetch --no-tags --depth=1 origin 46d1e0808e0b2580e2c77c1a57a08b90e4b61d19
+
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: needs.change-scope.outputs.scope == 'full'
         with:
@@ -165,7 +171,7 @@ jobs:
         # tests skip without statsmodels/arch, and skipped is not tested.
         # BaoStock-backed history contract tests exercise the real SDK with
         # controlled replies, so install the existing optional source extra.
-        run: pip install -e ".[dev,openbb,stats,anthropic,matrix,ashare]"
+        run: pip install -e ".[dev,openbb,stats,anthropic,matrix]"
 
       - name: Verify optional extras under test are importable
         if: needs.change-scope.outputs.scope == 'full'
@@ -181,7 +187,7 @@ jobs:
 
       - name: Test repository safety gates
         if: needs.change-scope.outputs.scope == 'full'
-        run: pytest tools/test_ci_env_var_gate.py tools/test_ci_private_files_gate.py tools/test_ci_readme.py -q
+        run: pytest tools/test_ci_datetime_gate.py tools/test_ci_env_var_gate.py tools/test_ci_private_files_gate.py tools/test_ci_readme.py -q
 
       - name: Test ClickHouse schema gates
         run: pytest tools/test_ci_clickhouse_comments_gate.py tools/test_clickhouse_export_ddl.py -q
@@ -207,7 +213,7 @@ jobs:
         # the suite never silently switches state on env presence.
         # Coverage is not collected: nothing consumed it (fail_under = 0, no
         # upload), and on 3.11 its tracer was most of the job's runtime.
-        run: pytest -n auto --reruns 2 --reruns-delay 1 --ignore=agent/tests/e2e_backtest --ignore=agent/tests/test_e2e_harness_v2.py --tb=short -q
+        run: pytest -n auto --reruns 2 --reruns-delay 1 --ignore=agent/tests/e2e_backtest --ignore=agent/tests/test_e2e_harness_v2.py --tb=short -v
 
   frontend:
     name: frontend

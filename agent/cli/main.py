@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, TYPE_CHECKING, TypeVar
 
-from cli.intro import print_banner
+from cli.ui.banner import print_banner
 from cli.onboard import run_onboarding
 from cli.theme import get_console
 
@@ -87,26 +87,27 @@ _SESSION_STORE_CACHE: Any = None
 # Stat probes (best-effort, never blocking)
 
 
+def _configured_chat_model() -> str:
+    """Read the same model setting as the runtime, including active custom profiles."""
+    from os import environ
+    from src.config.dotenv import _read_env_values
+
+    path = _first_existing_env_path()
+    saved = _read_env_values(path) if path else {}
+    if environ.get("LANGCHAIN_PROVIDER", saved.get("LANGCHAIN_PROVIDER", "")).strip().lower() == "custom":
+        from src.providers.settings import resolve_config
+
+        try:
+            return resolve_config().model
+        except (RuntimeError, ValueError):
+            return ""
+    return (environ.get("LANGCHAIN_MODEL_NAME", saved.get("LANGCHAIN_MODEL_NAME", "")).strip()
+            or environ.get("OPENAI_MODEL", saved.get("OPENAI_MODEL", "")).strip())
+
+
 def _probe_model_name() -> str:
     """Return the configured LLM model id, or a placeholder."""
-    from src.config.accessor import get_env_config
-
-    name = get_env_config().llm.langchain_model_name or get_env_config().llm.openai_model
-    if name:
-        return name
-    env_path = _first_existing_env_path()
-    if env_path is None:
-        return "unset (use /model to pick one)"
-    try:
-        text = env_path.read_text(encoding="utf-8")
-        for line in text.splitlines():
-            if line.startswith("LANGCHAIN_MODEL_NAME="):
-                return line.split("=", 1)[1].strip()
-            if line.startswith("OPENAI_MODEL="):
-                return line.split("=", 1)[1].strip()
-    except OSError:
-        pass
-    return "unset (use /model to pick one)"
+    return _configured_chat_model() or "unset (use /model to pick one)"
 
 
 def _probe_tool_count() -> int:
@@ -190,18 +191,27 @@ def _is_supported_chat_invocation(argv: Sequence[str]) -> bool:
 
 
 def _maybe_run_onboarding() -> bool:
-    """Run the first-launch wizard when every provider ``.env`` candidate is missing."""
-    if _first_existing_env_path() is not None:
+    """Allow the first model setup after saving data-source credentials alone."""
+    if _configured_chat_model():
+        return True
+    # Preserve an explicit provider choice, including SDK-managed sign-in.
+    from src.config.dotenv import _read_env_values
+
+    path = _first_existing_env_path()
+    if path and _read_env_values(path).get("LANGCHAIN_PROVIDER", "").strip():
         return True
     console = get_console()
     written = run_onboarding(console=console)
     if written is None:
         return False
-    # Reload env so downstream code picks up the fresh credentials.
+    # The wizard already applied its own changes. Only fill in missing settings.
     try:
         from dotenv import load_dotenv
 
-        load_dotenv(written, override=True)
+        from src.config.accessor import reset_env_config
+
+        load_dotenv(written, override=False)
+        reset_env_config()
     except Exception:  # noqa: BLE001 — legacy will load again later
         pass
     return True
@@ -291,9 +301,11 @@ def _new_session(prompt_preview: str) -> Optional[str]:
         from src.session.models import Session, SessionStatus
 
         store = _session_store()
+        # The interactive REPL attaches on the first research save, like Web chat.
         session = Session(
             title=title,
             status=SessionStatus.ACTIVE,
+            config={"attach_policy": "auto"},
         )
         store.create_session(session)
     except Exception:  # noqa: BLE001 — never block the turn on persistence
@@ -677,6 +689,10 @@ def _render_mandate_proposal(console: Any, proposal: Dict[str, Any]) -> None:
         bits = []
         if universe:
             bits.append(f"univ: {universe}")
+        if profile.get("account_funding_usd") is not None:
+            bits.append(f"${profile['account_funding_usd']} leverage basis")
+        if profile.get("max_total_exposure_usd") is not None:
+            bits.append(f"≤${profile['max_total_exposure_usd']} total exposure")
         if profile.get("max_order_usd") is not None:
             bits.append(f"≤${profile['max_order_usd']}/order")
         if profile.get("daily_trade_cap") is not None:
@@ -711,12 +727,14 @@ def _render_scheduled_proposal(console: Any, proposal: Dict[str, Any]) -> None:
     schedule = job.get("schedule") or {}
     delivery = job.get("delivery") or {}
     operation = proposal.get("operation")
-    verb = "创建" if operation == "create" else "取消"
+    verb = {"create": "创建", "cancel": "取消", "pause": "暂停", "resume": "恢复", "check": "立即检查"}.get(proposal.get("operation"), "?")
     channel_suffix = f" ({delivery.get('channel')})" if delivery.get("channel") else ""
     console.print()
     console.print(f"[bold orange1]定时研究确认 · {verb}[/bold orange1]")
     console.print(f"  任务: {job.get('title') or job.get('id') or '?'}")
-    if operation == "create":
+    if job.get("project_id"):
+        console.print(f"  研究课题 · {job['project_id']}", markup=False)
+    if operation == "create" or job.get("schedule"):
         console.print(
             f"  节奏: {schedule.get('expression')} · "
             f"{schedule.get('timezone') or 'UTC'} · 截止 {schedule.get('end_at') or '无'}"
@@ -760,7 +778,7 @@ def _handle_scheduled_proposal_reply(text: str, ctx: InteractiveContext) -> bool
         response.raise_for_status()
         result = response.json()
         if token in {"y", "yes", "确认"}:
-            action = "创建" if proposal.get("operation") == "create" else "取消"
+            action = {"create": "创建", "cancel": "取消", "pause": "暂停", "resume": "恢复", "check": "立即检查"}.get(proposal.get("operation"), "?")
             console.print(
                 f"[green]定时研究任务已{action}:[/green] "
                 f"{result.get('committed_job_id') or '?'}"
@@ -777,9 +795,12 @@ def _handle_scheduled_proposal_reply(text: str, ctx: InteractiveContext) -> bool
 def _choose_mandate_account(accounts: List[Dict[str, Any]]) -> str:
     """Ask the user which broker account a mandate may trade."""
     console = get_console()
-    usable = [row for row in accounts if not row.get("deactivated") and row.get("agentic_allowed")]
+    usable = [
+        row for row in accounts if not row.get("deactivated")
+        and (row.get("agentic_allowed") is True or row.get("sdk_binding_available") is True)
+    ]
     if not usable:
-        console.print("[yellow]The broker lists no active account that allows agentic trading.[/yellow]")
+        console.print("[yellow]No active account is available for this mandate.[/yellow]")
         return ""
     console.print("[bold]Which account may this mandate trade?[/bold]")
     for index, row in enumerate(usable, start=1):
@@ -820,7 +841,6 @@ def _commit_mandate(
                 "selected_ordinal": selected_ordinal,
                 "adjustments": None,
                 "session_id": proposal.get("session_id"),
-                "account_ref": account.get("account_ref", ""),
                 "consent_ack": True,
             }
         ).model_dump(mode="json")
@@ -847,6 +867,17 @@ def _commit_mandate(
         )
         response.raise_for_status()
         return response.json()
+    except httpx.HTTPStatusError as exc:
+        from src.live.mandate.sdk_accounts import AlpacaAccountUnavailable
+
+        if exc.response.status_code == 409:
+            try:
+                detail = exc.response.json().get("detail")
+            except (ValueError, AttributeError):
+                detail = None
+            if isinstance(detail, dict) and detail.get("code") == AlpacaAccountUnavailable.code:
+                return {"status": "error", "error": AlpacaAccountUnavailable.message}
+        return {"status": "error", "error": str(exc)}
     except Exception as exc:  # noqa: BLE001 — surface a clean error to the user
         return {"status": "error", "error": str(exc)}
 
@@ -951,7 +982,7 @@ def _interactive_loop(
                 continue
             except EOFError:
                 # The keybinding caches the interval between Ctrl+C presses for double-press exit.
-                if ctrl_c_within_window(session, window_sec=2.0):
+                if ctrl_c_within_window(session):
                     break
                 console.print(
                     "[dim]Press Ctrl+C again within 2s, Ctrl+D, or type /quit to exit[/dim]"
@@ -1044,6 +1075,11 @@ def main(argv: Optional[list[str]] = None) -> int:
         )
 
     interactive = _is_interactive_invocation(raw_argv)
+    resume = len(raw_argv) == 2 and raw_argv[0] == "resume"
+    if interactive or resume:
+        from src.desk.entry import migrate_presets_best_effort
+
+        migrate_presets_best_effort()
 
     if interactive:
         if not _maybe_run_onboarding():
@@ -1052,7 +1088,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         max_iter = _extract_max_iter(raw_argv, default=50)
         return _interactive_loop(max_iter)
 
-    if len(raw_argv) == 2 and raw_argv[0] == "resume":
+    if resume:
         max_iter = _extract_max_iter(raw_argv, default=50)
         return _interactive_loop(max_iter=max_iter, resume_session_id=raw_argv[1])
 
@@ -1080,100 +1116,8 @@ def _entrypoint() -> None:
     sys.exit(main())
 
 
-# Optional typer integration (only used by ``python -m cli.main --help``)
-
-
-def _build_typer_app():  # type: ignore[no-untyped-def]
-    """Build a typer app that mirrors the legacy surface. Best-effort only."""
-    try:
-        import typer
-    except ImportError:
-        return None
-
-    app = typer.Typer(
-        add_completion=False,
-        no_args_is_help=False,
-        help="Vibe-Trading — natural-language finance research agent.",
-        rich_markup_mode=None,
-    )
-
-    @app.callback(invoke_without_command=True)
-    def _default(ctx: typer.Context) -> None:  # noqa: ANN001
-        if ctx.invoked_subcommand is None:
-            sys.exit(main(ctx.args))
-
-    @app.command("chat", help="Start the interactive ReAct chat loop.")
-    def _chat(
-        max_iter: int = typer.Option(50, "--max-iter", help="Maximum ReAct iterations."),
-    ) -> None:
-        sys.exit(main(["chat", "--max-iter", str(max_iter)]))
-
-    @app.command("serve", help="Start the FastAPI server.")
-    def _serve(
-        host: str = typer.Option("127.0.0.1", "--host"),
-        port: int = typer.Option(8000, "--port"),
-        dev: bool = typer.Option(False, "--dev", help="Also boot the Vite dev server."),
-    ) -> None:
-        forwarded = ["serve", "--host", host, "--port", str(port)]
-        if dev:
-            forwarded.append("--dev")
-        sys.exit(main(forwarded))
-
-    @app.command("list", help="List recent runs.")
-    def _list(limit: int = typer.Option(20, "--limit")) -> None:
-        sys.exit(main(["list", "--limit", str(limit)]))
-
-    @app.command("show", help="Show a recorded run by id.")
-    def _show(run_id: str = typer.Argument(...)) -> None:
-        sys.exit(main(["show", run_id]))
-
-    @app.command("init", help="Re-run the interactive setup wizard.")
-    def _init() -> None:
-        run_onboarding(console=get_console())
-
-    @app.command("setup", help="Install frontend deps and build the production bundle (cross-platform).")
-    def _setup(
-        frontend_dir: str = typer.Option(
-            "frontend",
-            "--frontend-dir",
-            help="Path to the frontend directory (relative to repo root or absolute).",
-        ),
-    ) -> None:
-        sys.exit(main(["setup", "--frontend-dir", frontend_dir]))
-
-    @app.command("dev", help="Start backend + Vite dev server in one process.")
-    def _dev(
-        port: int = typer.Option(8899, "--port", help="Backend port."),
-        frontend_port: int = typer.Option(
-            5899,
-            "--frontend-port",
-            help="Vite dev server port (must match vite.config.ts).",
-        ),
-        frontend_dir: str = typer.Option("frontend", "--frontend-dir"),
-    ) -> None:
-        sys.exit(
-            main(
-                [
-                    "dev",
-                    "--port",
-                    str(port),
-                    "--frontend-port",
-                    str(frontend_port),
-                    "--frontend-dir",
-                    frontend_dir,
-                ]
-            )
-        )
-
-    return app
-
-
 if __name__ == "__main__":
-    typer_app = _build_typer_app()
-    if typer_app is not None:
-        typer_app()
-    else:
-        _entrypoint()
+    _entrypoint()
 
 
 __all__ = ["main", "InteractiveContext"]

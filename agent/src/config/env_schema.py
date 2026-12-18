@@ -21,8 +21,8 @@ from __future__ import annotations
 
 import os
 import types
-from enum import Enum
 
+from enum import Enum
 from typing import Annotated, Any, Literal, Union, get_args, get_origin
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
@@ -36,7 +36,6 @@ __all__ = [
     "AgentTuningConfig",
     "PathConfig",
     "OcrConfig",
-    "MemoryConfig",
 ]
 
 
@@ -341,31 +340,6 @@ class OcrConfig(_EnvBase):
     vibe_trading_ocr_engine: str = Field(alias="VIBE_TRADING_OCR_ENGINE", default="auto")
     vibe_trading_ocr_llm_model: str = Field(alias="VIBE_TRADING_OCR_LLM_MODEL", default="")
 
-    @model_validator(mode="before")
-    @classmethod
-    def _alias_legacy_env_vars(cls, data: dict) -> dict:
-        """Backward compat: VIBE_TRADING_OCR_QWEN_MODEL → VIBE_TRADING_OCR_LLM_MODEL.
-
-        Issue #547 requires a deprecation warning when the legacy env var is
-        present. Pydantic alias validation runs before field assignment, so we
-        read the old env var here and forward it to the new field.
-        """
-        import logging
-
-        old_val = os.getenv("VIBE_TRADING_OCR_QWEN_MODEL", "")
-        new_val = (
-            data.get("vibe_trading_ocr_llm_model")
-            or os.getenv("VIBE_TRADING_OCR_LLM_MODEL", "")
-        )
-        if old_val and not new_val:
-            logging.getLogger(__name__).warning(
-                "VIBE_TRADING_OCR_QWEN_MODEL is deprecated; "
-                "use VIBE_TRADING_OCR_LLM_MODEL instead. "
-                "Alias will be removed in a future release."
-            )
-            data["vibe_trading_ocr_llm_model"] = old_val
-        return data
-
 
 # ---------------------------------------------------------------------------
 # API Server
@@ -453,47 +427,14 @@ class APIConfig(_EnvBase):
 
 
 class SwarmConfig(_EnvBase):
-    """Multi-agent swarm execution parameters.
+    """Desk concurrency, run heartbeat and file handoff limits."""
 
-    Sources: ``src/swarm/node.py``, ``src/tools/swarm_tool.py``,
-    ``src/swarm/runtime.py``, ``src/swarm/grounding.py``,
-    ``src/swarm/evidence_handoff.py``.
-    """
-
-    swarm_worker_timeout: int = Field(alias="SWARM_WORKER_TIMEOUT", default=300)
-    swarm_worker_max_iter: int = Field(alias="SWARM_WORKER_MAX_ITER", default=50)
     swarm_max_workers: int = Field(alias="SWARM_MAX_WORKERS", default=4)
-    swarm_timeout: int = Field(alias="SWARM_TIMEOUT", default=1800)
     swarm_heartbeat_interval_s: float = Field(alias="SWARM_HEARTBEAT_INTERVAL_S", default=3.0)
-    swarm_stream_retry_delay_s: float = Field(alias="SWARM_STREAM_RETRY_DELAY_S", default=1.0)
-    swarm_stream_retry_max_delay_s: float = Field(
-        alias="SWARM_STREAM_RETRY_MAX_DELAY_S", default=30.0, ge=0
-    )
-    swarm_worker_retry_base_delay_s: float = Field(
-        alias="SWARM_WORKER_RETRY_BASE_DELAY_S", default=1.0, ge=0
-    )
-    swarm_worker_retry_max_delay_s: float = Field(
-        alias="SWARM_WORKER_RETRY_MAX_DELAY_S", default=30.0, ge=0
-    )
-    swarm_grounding_max_symbols: int = Field(alias="SWARM_GROUNDING_MAX_SYMBOLS", default=8)
     # Total bytes of upstream-produced files copied into one consumer's workspace.
     swarm_handoff_max_file_bytes: int = Field(
         alias="SWARM_HANDOFF_MAX_FILE_BYTES", default=64 * 1024 * 1024, ge=0
     )
-
-    @model_validator(mode="after")
-    def _validate_retry_delays(self) -> SwarmConfig:
-        if self.swarm_worker_retry_max_delay_s < self.swarm_worker_retry_base_delay_s:
-            raise ValueError(
-                "SWARM_WORKER_RETRY_MAX_DELAY_S must be greater than or equal to "
-                "SWARM_WORKER_RETRY_BASE_DELAY_S"
-            )
-        if self.swarm_stream_retry_max_delay_s < self.swarm_stream_retry_delay_s:
-            raise ValueError(
-                "SWARM_STREAM_RETRY_MAX_DELAY_S must be greater than or equal to "
-                "SWARM_STREAM_RETRY_DELAY_S"
-            )
-        return self
 
 
 # ---------------------------------------------------------------------------
@@ -511,18 +452,11 @@ class AgentTuningConfig(_EnvBase):
     ``api_server.py``.
     """
 
-    # Deprecated: counted chars/4 of messages without tool schemas, so no value
-    # tuned against it means anything under real-token accounting. Read only to
-    # warn (src/session/context_budget.py); compaction ignores it.
-    token_threshold: int = Field(alias="TOKEN_THRESHOLD", default=40000)
     # ReAct loop iteration cap for interactive/web sessions. Heavy pipelines
     # (multi-layer scoring, batch research) legitimately exceed 50 turns.
     vibe_trading_agent_max_iterations: int = Field(
         alias="VIBE_TRADING_AGENT_MAX_ITERATIONS", default=50, ge=1,
     )
-    # spawn_agent child: one focused task in a fresh context, the shape of a
-    # swarm worker, so it gets a swarm worker's budget (SWARM_WORKER_MAX_ITER
-    # and SWARM_WORKER_TIMEOUT; every shipped preset agent declares 50).
     subagent_max_iter: int = Field(alias="SUBAGENT_MAX_ITER", default=50, ge=1)
     # Seconds after which the child is cancelled; 0 disables. Cooperative: the
     # child stops at its next checkpoint, so a tool call it is running finishes
@@ -541,6 +475,9 @@ class AgentTuningConfig(_EnvBase):
     vibe_trading_context_max_tokens: int = Field(
         alias="VIBE_TRADING_CONTEXT_MAX_TOKENS", default=200_000, gt=0,
     )
+    # IANA zone the agent writes times in for the user; empty means this
+    # machine's zone (the user's for the CLI and a same-machine Web UI).
+    vibe_trading_user_timezone: str = Field(alias="VIBE_TRADING_USER_TIMEZONE", default="")
     # Byte cap per user instruction file (AGENTS.md) injected into the system
     # prompt; a larger file is truncated with a visible marker.
     vibe_trading_instructions_max_bytes: int = Field(
@@ -554,9 +491,28 @@ class AgentTuningConfig(_EnvBase):
     vt_stream_retry_max_delay_s: float = Field(
         alias="VT_STREAM_RETRY_MAX_DELAY_S", default=30.0, ge=0
     )
+    vibe_trading_research_mcp_tools: str = Field(
+        alias="VIBE_TRADING_RESEARCH_MCP_TOOLS", default="",
+    )
+    vibe_trading_managed_worker: EnvBool = Field(
+        alias="VIBE_TRADING_MANAGED_WORKER", default=False,
+    )
+    vibe_trading_background_after_seconds: float = Field(
+        alias="VIBE_TRADING_BACKGROUND_AFTER_SECONDS", default=5.0, ge=0,
+    )
+    vibe_trading_background_limit: int = Field(
+        alias="VIBE_TRADING_BACKGROUND_LIMIT", default=4, ge=1, le=32,
+    )
+    vibe_trading_background_wake: EnvBool = Field(
+        alias="VIBE_TRADING_BACKGROUND_WAKE", default=True,
+    )
     vibe_trading_tool_timeout_seconds: float = Field(
         alias="VIBE_TRADING_TOOL_TIMEOUT_SECONDS", default=1800.0,
     )
+    # Idle/read window for LLM streams: maximum seconds without a new chunk
+    # before a stall is raised (0/negative disables). Not a total-duration cap;
+    # long turns with continuous chunks complete. The run stall watchdog and the
+    # swarm node task budget remain the total backstops.
     # Idle/read window for LLM streams: maximum seconds without a new chunk
     # before a stall is raised (0/negative disables). Not a total-duration cap;
     # long turns with continuous chunks complete. The run stall watchdog and the
@@ -585,11 +541,23 @@ class AgentTuningConfig(_EnvBase):
     vibe_trading_enable_advisory: EnvBool = Field(
         alias="VIBE_TRADING_ENABLE_ADVISORY", default=False,
     )
+    vibe_trading_paper_auto_settle: EnvBool = Field(
+        alias="VIBE_TRADING_PAPER_AUTO_SETTLE", default=True,
+    )
     vibe_trading_enable_scheduler: EnvBool = Field(
-        alias="VIBE_TRADING_ENABLE_SCHEDULER", default=False,
+        alias="VIBE_TRADING_ENABLE_SCHEDULER", default=True,
     )
     vibe_contextual_identity_constraints: EnvBool = Field(
         alias="VIBE_CONTEXTUAL_IDENTITY_CONSTRAINTS", default=True,
+    )
+    vibe_trading_research_concurrency: int = Field(
+        alias="VIBE_TRADING_RESEARCH_CONCURRENCY", default=2, ge=1,
+    )
+    vibe_trading_research_grace_ms: int = Field(
+        alias="VIBE_TRADING_RESEARCH_GRACE_MS", default=3600000, ge=0,
+    )
+    vibe_trading_research_timeout_ms: int = Field(
+        alias="VIBE_TRADING_RESEARCH_TIMEOUT_MS", default=86400000, ge=1,
     )
     vibe_trading_scheduler_max_consecutive_failures: int = Field(
         alias="VIBE_TRADING_SCHEDULER_MAX_CONSECUTIVE_FAILURES", default=3,
@@ -848,17 +816,17 @@ class EnvConfig(_EnvBase):
 
         cfg = EnvConfig()
         cfg.llm.timeout_seconds   # 120
-        cfg.swarm.swarm_timeout   # 1800
+        cfg.swarm.swarm_max_workers   # 4
     """
 
     llm: LLMConfig = Field(default_factory=LLMConfig)
     data: DataConfig = Field(default_factory=DataConfig)
+    memory: MemoryConfig = Field(default_factory=MemoryConfig)
     api: APIConfig = Field(default_factory=APIConfig)
     swarm: SwarmConfig = Field(default_factory=SwarmConfig)
     agent_tuning: AgentTuningConfig = Field(default_factory=AgentTuningConfig)
     paths: PathConfig = Field(default_factory=PathConfig)
     ocr: OcrConfig = Field(default_factory=OcrConfig)
-    memory: MemoryConfig = Field(default_factory=MemoryConfig)
 
     @model_validator(mode="after")
     def _resolve_api_key_alias(self) -> "EnvConfig":

@@ -201,6 +201,7 @@ class GetValuationTool(BaseTool):
     """Fetch a fixed valuation template for one A-share symbol and date."""
 
     name = "get_valuation"
+    catalog_summary = "Fetch A-share valuation multiples (PE/PB/total market value) with a Tushare fallback."
     description = (
         "Valuation snapshot for ONE mainland China A-share symbol on ONE trade "
         "date: pe_ttm, pb, ps_ttm, dv_ttm (percent), total_mv and circ_mv "

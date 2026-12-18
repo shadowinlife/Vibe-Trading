@@ -551,7 +551,10 @@ def _parse_holding(
         )
     name = _required(row, "Name", number)
     instrument_type = _required(row, "Typ", number)
-    currency = _required(row, "Währung", number).upper()
+    currency = _required(row, "Währung", number)
+    if currency == "GBp":
+        raise ExtraEtfFormatError(f"row {number}: convert pence amounts to pounds and label them GBP")
+    currency = currency.upper()
     if not _CURRENCY_PATTERN.fullmatch(currency):
         raise ExtraEtfFormatError(f"row {number}: Währung is not a three-letter currency code: {row['Währung']!r}")
     portfolio_id = _required(row, "Portfolio ID", number)
@@ -632,7 +635,10 @@ def _parse_movement(header: tuple[str, ...], cells: list[str], number: int) -> d
         booked_on = datetime(year, month, day).date().isoformat()
     except ValueError as exc:
         raise ExtraEtfFormatError(f"row {number}: Datum is not a real date: {transaction_date!r}") from exc
-    currency = _required(row, "Währung", number).upper()
+    currency = _required(row, "Währung", number)
+    if currency == "GBp":
+        raise ExtraEtfFormatError(f"row {number}: convert pence amounts to pounds and label them GBP")
+    currency = currency.upper()
     if not _CURRENCY_PATTERN.fullmatch(currency):
         raise ExtraEtfFormatError(f"row {number}: Währung is not a three-letter currency code: {row['Währung']!r}")
     identifier, identifier_kind, checksum_ok = _describe_identifier(_identifier_cell(row, number))
@@ -897,17 +903,17 @@ def _describe_identifier(raw: str) -> tuple[str, str, bool | None]:
         return "", "unknown", None
     if _ISIN_PATTERN.fullmatch(identifier):
         canonical = identifier.upper()
-        return canonical, "isin", _isin_checksum_ok(canonical)
+        return canonical, "isin", isin_checksum_ok(canonical)
     if _CRYPTO_PAIR_PATTERN.fullmatch(identifier):
         return identifier, "crypto_pair", None
     return identifier, "raw_symbol", None
 
 
-def _isin_checksum_ok(value: str) -> bool:
+def isin_checksum_ok(value: str) -> bool:
     """Check an ISIN's check digit.
 
     Args:
-        value: A value already matching :data:`_ISIN_PATTERN`.
+        value: A structurally validated uppercase ISIN.
 
     Returns:
         ``True`` when the Luhn-style check digit is valid.

@@ -11,15 +11,15 @@ from typing import Any
 
 import pytest
 
-from src.tools.paper_trade.portfolio import planner
-from src.tools.paper_trade.portfolio.ledger import (
+from src.paper.matching.portfolio import planner
+from src.paper.matching.portfolio.ledger import (
     BucketLedger,
     LedgerPosition,
     PortfolioLedger,
 )
-from src.tools.paper_trade.portfolio.models import Currency, FxSnapshot, TargetWeight
-from src.tools.paper_trade.portfolio.planner import PlanningMark, plan_target_weights
-from src.tools.paper_trade.portfolio.schema import PortfolioRequestError
+from src.paper.matching.portfolio.models import Currency, FxSnapshot, TargetWeight
+from src.paper.matching.portfolio.planner import PlanningMark, plan_target_weights
+from src.paper.matching.portfolio.schema import PortfolioRequestError
 
 AS_OF = datetime(2026, 11, 13, 11, tzinfo=timezone.utc)
 PLANNING_AT = datetime(2026, 11, 13, 12, tzinfo=timezone.utc)

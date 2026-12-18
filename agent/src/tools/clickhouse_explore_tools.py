@@ -59,6 +59,7 @@ class ChListTablesTool(BaseTool):
     """List every ashare table with its one-line COMMENT description."""
 
     name = "ch_list_tables"
+    catalog_summary = "List the ClickHouse semantic-layer tables available to the read-only LLM role."
     description = (
         "LIST the ClickHouse A-share warehouse catalog: every table in the "
         "'ashare' database (139 tables, 2401 columns) with its table-level "
@@ -114,6 +115,7 @@ class ChDescribeTableTool(BaseTool):
     """Describe one ashare table: columns, types, COMMENTs, keys, samples."""
 
     name = "ch_describe_table"
+    catalog_summary = "Describe one ClickHouse table's columns, units and comments from the semantic layer."
     description = (
         "INSPECT one ClickHouse ashare table before querying it: every column "
         "with its type and COMMENT (documented on the Tier-1 tables), the "

@@ -14,16 +14,16 @@ from decimal import Decimal
 import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 
-from src.tools.paper_trade.portfolio.analytics import (
+from src.paper.matching.portfolio.analytics import (
     build_portfolio_analytics,
     reconcile_attribution,
 )
-from src.tools.paper_trade.portfolio.models import AnalyticsAttribution
-from src.tools.paper_trade.portfolio.schema import (
+from src.paper.matching.portfolio.models import AnalyticsAttribution
+from src.paper.matching.portfolio.schema import (
     PortfolioRequestError,
     parse_portfolio_request,
 )
-from src.tools.paper_trade.portfolio.wire import build_success_payload
+from src.paper.matching.portfolio.wire import build_success_payload
 from tests.paper_trade_portfolio_attribution_helpers import (
     PRIOR_DATE,
     TRADE_DATE,

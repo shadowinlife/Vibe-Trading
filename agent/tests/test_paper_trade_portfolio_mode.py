@@ -1,6 +1,6 @@
 """Default-single pre-parse dispatch and pt-v2.0 routing.
 
-The public ``run_paper_trade_step`` entry owns a tiny raw-payload gate before
+The public ``simulate`` entry owns a tiny raw-payload gate before
 the legacy ``parse_request``: an omitted or explicit ``mode="single"`` payload
 must follow the unchanged pt-v1.1 pipeline byte-for-byte, while
 ``mode="portfolio"`` + ``schema_version="pt-v2.0"`` may only reach the internal
@@ -23,11 +23,11 @@ import pandas as pd
 import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 
-from src.tools.paper_trade import engine
-from src.tools.paper_trade import tool as tool_module
-from src.tools.paper_trade.portfolio.schema import load_portfolio_contract_schema
-from src.tools.paper_trade.portfolio.wire import compute_raw_input_hash
-from src.tools.paper_trade.tool import run_paper_trade_step
+from src.paper.matching import engine
+from src.paper.matching import simulation as tool_module
+from src.paper.matching.portfolio.schema import load_portfolio_contract_schema
+from src.paper.matching.portfolio.wire import compute_raw_input_hash
+from src.paper.matching.simulation import simulate
 
 _CN_A_DAY = "2026-10-20"
 _CN_A_PREV = "2026-10-19"
@@ -308,7 +308,7 @@ def test_omitted_mode_uses_the_legacy_pipeline(
     )
     monkeypatch.setattr(tool_module, "run_portfolio_step", _boom)
 
-    document = run_paper_trade_step(_legacy_payload(), **_legacy_fakes())
+    document = simulate(_legacy_payload(), **_legacy_fakes())
 
     assert parsed == [_legacy_payload()]
     parsed_document = json.loads(document)
@@ -329,8 +329,8 @@ def test_explicit_single_mode_is_byte_identical_to_omitted_mode(
     )
     monkeypatch.setattr(tool_module, "run_portfolio_step", _boom)
 
-    omitted = run_paper_trade_step(_legacy_payload(), **_legacy_fakes())
-    explicit = run_paper_trade_step(_legacy_payload(mode="single"), **_legacy_fakes())
+    omitted = simulate(_legacy_payload(), **_legacy_fakes())
+    explicit = simulate(_legacy_payload(mode="single"), **_legacy_fakes())
 
     assert explicit == omitted
     assert parsed == [_legacy_payload(), _legacy_payload(mode="single")]
@@ -338,8 +338,8 @@ def test_explicit_single_mode_is_byte_identical_to_omitted_mode(
 
 def test_unknown_legacy_keys_stay_ignored_in_single_mode() -> None:
     # The gate must not turn legacy unknown-key tolerance into a strict schema.
-    omitted = run_paper_trade_step(_legacy_payload(), **_legacy_fakes())
-    with_note = run_paper_trade_step(
+    omitted = simulate(_legacy_payload(), **_legacy_fakes())
+    with_note = simulate(
         _legacy_payload(mode="single", note="legacy client note"),
         **_legacy_fakes(),
     )
@@ -364,7 +364,7 @@ def test_portfolio_mode_dispatches_only_to_run_portfolio_step(
     monkeypatch.setattr(tool_module, "run_portfolio_step", _stub)
     cn_loader, hk_loader, us_loader = object(), object(), object()
 
-    document = run_paper_trade_step(
+    document = simulate(
         _portfolio_payload(),
         loader={"cn_a": cn_loader, "hk": hk_loader, "us": us_loader},
         ch_client=None,
@@ -392,7 +392,7 @@ def test_portfolio_dispatch_returns_the_public_document_not_the_wrapper(
         lambda payload, **kwargs: SimpleNamespace(document="PUBLIC-DOC"),
     )
 
-    document = run_paper_trade_step(
+    document = simulate(
         _portfolio_payload(),
         loader={},
         ch_client=None,
@@ -408,7 +408,7 @@ def test_portfolio_mode_end_to_end_through_the_real_entry(
     _forbid_legacy(monkeypatch)
 
     document = json.loads(
-        run_paper_trade_step(
+        simulate(
             _portfolio_payload(),
             loader=_portfolio_loaders(),
             ch_client=None,
@@ -458,7 +458,7 @@ def test_v2_without_portfolio_mode_is_invalid_request(
     _forbid_legacy(monkeypatch)
     monkeypatch.setattr(tool_module, "run_portfolio_step", _boom)
 
-    document = json.loads(run_paper_trade_step(payload))
+    document = json.loads(simulate(payload))
     error = _assert_v2_error(document, "INVALID_REQUEST")
 
     assert (error["reason"], error["path"]) == (reason, "mode")
@@ -481,7 +481,7 @@ def test_portfolio_mode_requires_exactly_pt_v2(
     else:
         payload["schema_version"] = schema_version
 
-    document = json.loads(run_paper_trade_step(payload))
+    document = json.loads(simulate(payload))
     error = _assert_v2_error(document, "INVALID_REQUEST")
 
     expected_reason = (
@@ -498,7 +498,7 @@ def test_unknown_mode_is_invalid_request(monkeypatch: pytest.MonkeyPatch) -> Non
     _forbid_legacy(monkeypatch)
     monkeypatch.setattr(tool_module, "run_portfolio_step", _boom)
 
-    document = json.loads(run_paper_trade_step(_legacy_payload(mode="batch")))
+    document = json.loads(simulate(_legacy_payload(mode="batch")))
     error = _assert_v2_error(document, "INVALID_REQUEST")
 
     assert (error["reason"], error["path"]) == ("invalid_mode", "mode")
@@ -515,7 +515,7 @@ def test_portfolio_mode_rejects_legacy_only_fields(
     payload = _portfolio_payload()
     payload[legacy_field] = "legacy-value"
 
-    document = json.loads(run_paper_trade_step(payload))
+    document = json.loads(simulate(payload))
     error = _assert_v2_error(document, "INVALID_REQUEST")
 
     assert (error["reason"], error["path"]) == ("legacy_field_forbidden", legacy_field)
@@ -535,7 +535,7 @@ def test_single_mode_rejects_portfolio_only_fields(
     payload = _legacy_payload(mode="single")
     payload[portfolio_field] = "portfolio-value"
 
-    document = json.loads(run_paper_trade_step(payload))
+    document = json.loads(simulate(payload))
     error = _assert_v2_error(document, "INVALID_REQUEST")
 
     assert (error["reason"], error["path"]) == (
@@ -555,7 +555,7 @@ def test_portfolio_unsupported_legacy_plan_fields_never_reach_matcher(
     payload = _portfolio_payload()
     payload[legacy_field] = "agent/strategies/x.py" if legacy_field == "strategy_path" else 0.25
 
-    document = json.loads(run_paper_trade_step(payload))
+    document = json.loads(simulate(payload))
     error = _assert_v2_error(document, "INVALID_REQUEST")
 
     assert (error["reason"], error["path"]) == ("legacy_field_forbidden", legacy_field)
@@ -581,7 +581,7 @@ def test_portfolio_gate_error_detail_ends_with_one_raw_input_hash(
     _forbid_legacy(monkeypatch)
     monkeypatch.setattr(tool_module, "run_portfolio_step", _boom)
 
-    document = json.loads(run_paper_trade_step(payload))
+    document = json.loads(simulate(payload))
     error = _assert_v2_error(document, "INVALID_REQUEST")
 
     assert (error["reason"], error["path"]) == (reason, "mode")
@@ -595,7 +595,7 @@ def test_portfolio_gate_error_detail_ends_with_one_raw_input_hash(
 def test_portfolio_request_error_maps_to_invalid_request(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from src.tools.paper_trade.portfolio.schema import PortfolioRequestError
+    from src.paper.matching.portfolio.schema import PortfolioRequestError
 
     _forbid_legacy(monkeypatch)
 
@@ -610,7 +610,7 @@ def test_portfolio_request_error_maps_to_invalid_request(
     monkeypatch.setattr(tool_module, "run_portfolio_step", _fail)
     payload = _portfolio_payload()
 
-    document = json.loads(run_paper_trade_step(payload, loader={}))
+    document = json.loads(simulate(payload, loader={}))
     error = _assert_v2_error(document, "INVALID_REQUEST")
 
     assert (error["reason"], error["path"], error["bucket_id"]) == (
@@ -628,7 +628,7 @@ def test_portfolio_request_error_maps_to_invalid_request(
 def test_portfolio_data_error_maps_to_paper_data_not_ready(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from src.tools.paper_trade.portfolio.sessions import PortfolioSessionError
+    from src.paper.matching.portfolio.sessions import PortfolioSessionError
 
     _forbid_legacy(monkeypatch)
 
@@ -643,7 +643,7 @@ def test_portfolio_data_error_maps_to_paper_data_not_ready(
     monkeypatch.setattr(tool_module, "run_portfolio_step", _fail)
     payload = _portfolio_payload()
 
-    document = json.loads(run_paper_trade_step(payload, loader={}))
+    document = json.loads(simulate(payload, loader={}))
     error = _assert_v2_error(document, "PAPER_DATA_NOT_READY")
 
     assert (error["reason"], error["path"], error["bucket_id"]) == (
@@ -679,7 +679,7 @@ def test_portfolio_data_error_after_a_declared_conversion_carries_the_hash(
     )
 
     document = json.loads(
-        run_paper_trade_step(
+        simulate(
             payload,
             loader=loaders,
             ch_client=None,
@@ -701,7 +701,7 @@ def test_portfolio_data_error_after_a_declared_conversion_carries_the_hash(
 def test_portfolio_internal_error_is_not_masked_as_an_envelope(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from src.tools.paper_trade.portfolio.orchestrator import OrchestrationError
+    from src.paper.matching.portfolio.orchestrator import OrchestrationError
 
     _forbid_legacy(monkeypatch)
 
@@ -711,7 +711,7 @@ def test_portfolio_internal_error_is_not_masked_as_an_envelope(
     monkeypatch.setattr(tool_module, "run_portfolio_step", _fail)
 
     with pytest.raises(OrchestrationError) as raised:
-        run_paper_trade_step(_portfolio_payload(), loader={})
+        simulate(_portfolio_payload(), loader={})
     assert raised.value.code == "INTERNAL"
 
 
@@ -726,11 +726,11 @@ def test_unexpected_portfolio_fault_is_not_masked_as_an_envelope(
     monkeypatch.setattr(tool_module, "run_portfolio_step", _fail)
 
     with pytest.raises(RuntimeError, match="engine bug"):
-        run_paper_trade_step(_portfolio_payload(), loader={})
+        simulate(_portfolio_payload(), loader={})
 
 
 def test_non_dict_payload_still_uses_the_legacy_error_envelope() -> None:
-    document = json.loads(run_paper_trade_step(["not", "an", "object"]))
+    document = json.loads(simulate(["not", "an", "object"]))
     assert document["status"] == "error"
     assert document["code"] == "INVALID_REQUEST"
     assert document["account_id"] == "" and document["market"] == ""

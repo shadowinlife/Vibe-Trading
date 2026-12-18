@@ -2,7 +2,7 @@
 
 ## 📡 Data Sources & Smart Fallback
 
-The `get_market_data` tool supports **27 market-data sources**. With `source: "auto"`, it infers the market from the symbol and tries that market’s configured chain. Some sources require credentials, a local terminal or your own files.
+The `get_market_data` tool supports **26 market-data sources**. With `source: "auto"`, it infers the market from the symbol and tries that market’s configured chain. Some sources require credentials, a local terminal or your own files.
 
 | Source | Markets | Auth | Role |
 |--------|---------|------|------|
@@ -14,7 +14,6 @@ The `get_market_data` tool supports **27 market-data sources**. With `source: "a
 | `gildata` | A / HK / CN index | `GILDATA_TOKEN` + `market_quotes` | Market quotes (explicit Gildata requests only) · `source="gildata"` |
 | `yahoo` | US / HK / Canada / UK | none | direct chart/quotes/options; TSX `.TO` / TSXV `.V`; LSE `.L` with declared-currency normalization |
 | `sina` | US | none | K-line to 1984 |
-| `stooq` | US (explicit-only) | none | retired from the default chain 2026-11: stooq.com answers every scripted client with a JavaScript bot challenge instead of CSV |
 | `yfinance` | US / HK / Canada / UK | none | wrapper; TSX `.TO` / TSXV `.V`; LSE `.L` under the same GBP/GBp contract |
 | `longbridge` | US / HK | App Key + App Secret + Access Token | optional historical OHLCV source; install the optional SDK |
 | `finnhub` · `alphavantage` · `tiingo` · `fmp` | US | key | optional providers |
@@ -120,9 +119,9 @@ Each Gildata feature requires a token and a separate opt-in under Settings → D
 Detailed inventories are folded below to keep the main README scannable. Open them when you want to inspect the available building blocks.
 
 <details>
-<summary><b>Finance Skill Library</b> <sub>88 skills across 9 categories</sub></summary>
+<summary><b>Finance Skill Library</b> <sub>87 skills across 9 categories</sub></summary>
 
-- 📊 88 specialized finance skills organized into 9 categories
+- 📊 87 specialized finance skills organized into 9 categories
 - 🌐 Complete coverage from traditional markets to crypto & DeFi
 - 🔬 Comprehensive capabilities spanning data sourcing to quantitative research
 
@@ -135,7 +134,7 @@ Detailed inventories are folded below to keep the main README scannable. Open th
 | Crypto | 6 | `crypto-derivatives`, `liquidation-heatmap`, `stablecoin-flow`, `defi-yield`, `onchain-analysis` |
 | Flow | 8 | `hk-connect-flow`, `us-etf-flow`, `edgar-sec-filings`, `financial-statement`, `adr-hshare` |
 | Tool | 12 | `backtest-diagnose`, `report-generate`, `pine-script`, `doc-reader`, `web-reader`, `vnpy-export`, `trade-journal`, `memory-lifecycle` |
-| Research | 3 | `alpha-zoo`, `strategy-dev-manager`, `strategy-discovery` |
+| Research | 2 | `alpha-zoo`, `research-projects` |
 | Risk Analysis | 1 | `ashare-pre-st-filter` |
 
 The read-only `report_audit` tool preserves signed financial values in Markdown
@@ -220,9 +219,9 @@ Paper-vs-live is a **structural per-broker runtime guard** (account-id format, h
 </details>
 
 <details>
-<summary><b>Preset Trading Teams</b> <sub>31 swarm presets</sub></summary>
+<summary><b>Desk (formerly swarm)</b> <sub>31 presets</sub></summary>
 
-- 🏢 31 ready-to-use agent teams
+- 🏢 31 ready-to-use Desk workflows
 - ⚡ Pre-configured finance workflows
 - 🎯 Investment, trading & risk management presets
 
@@ -238,13 +237,9 @@ Paper-vs-live is a **structural per-broker runtime guard** (account-id format, h
 | `risk_committee` | Drawdown + tail risk + regime review → sign-off |
 | `global_allocation_committee` | A-shares + crypto + HK/US → cross-market allocation |
 
-<sub>Plus 20+ additional specialist presets — run vibe-trading --swarm-presets to explore all.
-Bring your own: drop preset YAMLs into <code>~/.vibe-trading/swarm/presets/</code> — they are listed
-alongside the bundled roster (same-name files override it, like user skills) and survive upgrades.
+Run `vibe-trading desk presets` to list the Desk templates. Desk can import saved YAML presets from `~/.vibe-trading/swarm/presets/`.
 
-</sub>
-
-Each task runs in its own agent workspace. The run record retains task summaries and lists the deliverables. Continuation reuses completed tasks and saved observations from runs created with the current node runtime. Earlier runs remain available in the dashboard. To repeat one, start a fresh run explicitly.
+Use `vibe-trading desk retry RUN_ID --resume` to reuse verified completed work. Older Swarm runs remain readable. Resuming an archive requires its original agents, tasks and usable checkpoints. See [Desk workflows](research.md#desk-workflows).
 
 </details>
 
@@ -420,28 +415,37 @@ in either.
 Vibe-Trading/
 ├── agent/                          # Backend (Python)
 │   ├── cli/                        # CLI package — interactive TUI + subcommands
-│   ├── api_server.py               # FastAPI server — runs, sessions, upload, swarm, SSE
-│   ├── mcp_server.py               # MCP server — 98 tools for OpenClaw / Claude Desktop
+│   ├── api_server.py               # FastAPI server — runs, sessions, upload, Desk, SSE
+│   ├── mcp_server.py               # MCP server — 88 tools for OpenClaw / Claude Desktop
 │   │
 │   ├── src/
 │   │   ├── agent/                  # ReAct agent core
 │   │   │   ├── loop.py             #   5-layer compression + read/write tool batching
 │   │   │   ├── context.py          #   system prompt + auto-recall from persistent memory
-│   │   │   ├── skills.py           #   skill loader (88 bundled + user-created via CRUD)
+│   │   │   ├── skills.py           #   skill loader (87 bundled + user-created via CRUD)
 │   │   │   ├── tools.py            #   tool base class + registry
 │   │   │   ├── memory.py           #   lightweight workspace state per run
 │   │   │   ├── frontmatter.py      #   shared YAML frontmatter parser
 │   │   │   └── trace.py            #   execution trace writer
 │   │   │
-│   │   ├── memory/                 # Cross-session persistent memory
-│   │   │   └── persistent.py       #   file-based memory (~/.vibe-trading/memory/)
+│   │   ├── memory/                 # Cross-session memory (~/.vibe-trading/memory/)
+│   │   │   ├── store.py            #   USER.md profile, notes, generated index
+│   │   │   ├── theses.py           #   investment theses + fixed-horizon reviews
+│   │   │   ├── journal.py          #   one line per finished turn
+│   │   │   └── recall.py           #   what each turn sees from memory
 │   │   │
-│   │   ├── tools/                  # 134 auto-discovered agent tools
+│   │   ├── projects/               # Research projects (~/.vibe-trading/projects/)
+│   │   │   ├── store.py            #   projects, ideas, versioned notes and links as files
+│   │   │   ├── catalog.py          #   evidence-gated idea + Alpha Zoo search
+│   │   │   ├── decay_scan.py       #   decay scan over active / monitoring ideas
+│   │   │   └── importer.py         #   one-time import of the pre-#2518 research stores
+│   │   │
+│   │   ├── tools/                  # 111 auto-discovered agent tools
 │   │   │   ├── backtest_tool.py    #   run backtests
-│   │   │   ├── remember_tool.py    #   cross-session memory (save/recall/forget)
+│   │   │   ├── remember_tool.py    #   memory: save/recall/forget notes, open/review theses
 │   │   │   ├── skill_writer_tool.py #  skill CRUD (save/patch/delete/file)
 │   │   │   ├── session_search_tool.py # FTS5 cross-session search
-│   │   │   ├── swarm_tool.py       #   launch swarm teams
+│   │   │   ├── desk_tool.py       #   launch Desk workflows
 │   │   │   ├── web_search_tool.py  #   DuckDuckGo web search
 │   │   │   └── ...                 #   bash, file I/O, factor analysis, options, alpha browser + bench, etc.
 │   │   │
@@ -454,15 +458,15 @@ Vibe-Trading/
 │   │   ├── api/                    # FastAPI route modules
 │   │   │   └── alpha_routes.py     #   /alpha/list, /alpha/{id}, /alpha/bench, SSE stream
 │   │   │
-│   │   ├── skills/                 # 88 finance skills in 9 categories (SKILL.md each)
-│   │   ├── swarm/                  # Swarm DAG execution engine
-│   │   │   └── presets/            #   31 swarm preset YAML definitions
+│   │   ├── skills/                 # 87 finance skills in 9 categories (SKILL.md each)
+│   │   ├── desk/                   # Desk research workflows
+│   │   │   └── templates/          #   31 Desk templates
 │   │   ├── session/                # Multi-turn chat + FTS5 session search
 │   │   └── providers/              # LLM provider abstraction
 │   │
 │   └── backtest/                   # Backtest engines
 │       ├── engines/                #   12 engines + composite cross-market engine + options_portfolio
-│       ├── loaders/                #   27 sources: clickhouse, tushare, okx, nobitex, wallex, binance, yfinance, akshare, baostock, tencent, ccxt, futu, pykrx, local, eastmoney, sina, stooq, yahoo, finnhub, alphavantage, tiingo, fmp, longbridge, mt5, india_broker, gildata, b3_cotahist
+│       ├── loaders/                #   26 sources: clickhouse, tushare, okx, nobitex, wallex, binance, yfinance, akshare, baostock, tencent, ccxt, futu, pykrx, local, eastmoney, sina, yahoo, finnhub, alphavantage, tiingo, fmp, longbridge, mt5, india_broker, gildata, b3_cotahist
 │       │   ├── base.py             #   DataLoader Protocol
 │       │   └── registry.py         #   Registry + auto-fallback chains
 │       └── optimizers/             #   MVO, equal vol, max div, risk parity

@@ -9,7 +9,8 @@ hits ``sec.gov`` un-throttled and never re-implements provider plumbing.
 The tool can return:
 
 * a list of recent filings (optionally filtered to one ``form`` such as 10-K),
-  each with accession number, filing/report dates, and the primary document URL;
+  each with accession number, filing/report dates, and the primary document URL.
+  Timezone-aware SEC acceptance timestamps are included when available;
 * bounded passages from one indexed HTML document when an accession is selected;
 * when ``metric`` is given, the reported time series for a single us-gaap
   concept (e.g. ``Revenues``, ``NetIncomeLoss``) drawn from XBRL companyfacts.
@@ -22,6 +23,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from backtest.loaders import sec_frames
@@ -31,14 +33,19 @@ from backtest.loaders.sec_edgar_client import (
     get_primary_document,
     get_submissions,
 )
-from src.data_gateway.reads import public_data_read
 from src.agent.tools import BaseTool
+from src.data_gateway.reads import public_data_read
 from src.tools._result_paging import fit_records
 from src.tools._sec_filing_text import extract_excerpts, item_number
+from src.tools.report_cells import optional_float as _to_number
 
 # Hard caps so a long filing history or metric series cannot bloat the payload.
 _MAX_LIMIT = 40
 _DEFAULT_LIMIT = 20
+SEC_RECENT_INDEX_LIMITATION = (
+    f"SEC acquisition reads at most {_MAX_LIMIT} recent submissions matching each form. "
+    "Pagination stays inside that window and cannot reach older SEC submissions index files."
+)
 
 # SEC primary-document URLs are built from the un-padded CIK + the accession
 # number with its dashes stripped.
@@ -58,6 +65,10 @@ class SecFilingsTool(BaseTool):
         "read citable excerpts from that filing, optionally scoped to an SEC item. "
         "Markets: United States only. "
         'Example: {"ticker": "AAPL", "form": "10-K", "limit": 5}.'
+    )
+    catalog_summary = (
+        "Fetch SEC EDGAR filing lists, XBRL financial series and citable filing excerpts for "
+        "US-listed companies only."
     )
     parameters = {
         "type": "object",
@@ -197,7 +208,8 @@ class SecFilingsTool(BaseTool):
             filing = filings[0]
             citation = {
                 key: filing[key]
-                for key in ("form", "filing_date", "accession_number", "document_url")
+                for key in ("form", "filing_date", "accession_number", "document_url", "accepted_at")
+                if key in filing
             }
             data = {"ticker": ticker, "cik": cik, "filing": citation, "item": item}
             try:
@@ -303,6 +315,7 @@ def _parse_filings(
     forms = recent.get("form") or []
     accessions = recent.get("accessionNumber") or []
     filing_dates = recent.get("filingDate") or []
+    acceptance_times = recent.get("acceptanceDateTime") or []
     report_dates = recent.get("reportDate") or []
     primary_docs = recent.get("primaryDocument") or []
     descriptions = recent.get("primaryDocDescription") or []
@@ -315,17 +328,23 @@ def _parse_filings(
         accession = _at(accessions, idx)
         if accession_number is not None and accession != accession_number:
             continue
-        out.append(
-            {
-                "form": form_type or None,
-                "accession_number": accession,
-                "filing_date": _at(filing_dates, idx),
-                "report_date": _at(report_dates, idx) or None,
-                "primary_document": _at(primary_docs, idx) or None,
-                "description": _at(descriptions, idx) or None,
-                "document_url": _document_url(cik, accession, _at(primary_docs, idx)),
-            }
-        )
+        row = {
+            "form": form_type or None,
+            "accession_number": accession,
+            "filing_date": _at(filing_dates, idx),
+            "report_date": _at(report_dates, idx) or None,
+            "primary_document": _at(primary_docs, idx) or None,
+            "description": _at(descriptions, idx) or None,
+            "document_url": _document_url(cik, accession, _at(primary_docs, idx)),
+        }
+        accepted = _at(acceptance_times, idx)
+        if accepted:
+            try:
+                if datetime.fromisoformat(accepted).utcoffset() is not None:
+                    row["accepted_at"] = accepted
+            except ValueError:
+                pass  # A malformed source timestamp supplies no intraday availability.
+        out.append(row)
         if accession_number is not None or len(out) >= _MAX_LIMIT:
             break
     return out
@@ -479,16 +498,6 @@ def _at(seq: Any, idx: int) -> Optional[str]:
         return None
     text = str(value).strip()
     return text or None
-
-
-def _to_number(value: Any) -> Optional[float]:
-    """Coerce a fact value to ``float``, or ``None`` when absent/non-numeric."""
-    if value is None or value == "":
-        return None
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return None
 
 
 def _error(message: str) -> str:

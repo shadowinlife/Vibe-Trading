@@ -28,7 +28,7 @@ pytestmark = pytest.mark.unit
 
 # The default registry shape at the time the allowlist was introduced. The
 # allowlist is opt-in: omitting it may not change this count.
-LEGACY_DEFAULT_TOOL_COUNT = 121
+LEGACY_DEFAULT_TOOL_COUNT = 111
 
 
 # ---------------------------------------------------------------------------
@@ -77,7 +77,7 @@ def test_allowlist_registry_contains_exactly_the_named_tools() -> None:
 
 
 def test_allowlist_honours_the_strategy_tool_set() -> None:
-    """The 21-name strategy allowlist from the spec resolves unchanged."""
+    """The 20-name strategy allowlist from the spec resolves unchanged."""
     from src.strategy_library.spec import ALLOWED_STRATEGY_TOOLS
 
     registry = build_registry(policy=ToolPolicy.from_config(get_env_config()), tool_allowlist=ALLOWED_STRATEGY_TOOLS)
@@ -257,7 +257,7 @@ def _install_agent_stubs(
 
     monkeypatch.setattr(tools_module, "build_registry", _recording_build_registry)
     monkeypatch.setattr("src.providers.chat.ChatLLM", _StubChatLLM)
-    monkeypatch.setattr("src.memory.persistent.PersistentMemory", lambda: object())
+    monkeypatch.setattr("src.memory.store.MemoryStore", lambda *a, **k: object())
     monkeypatch.setattr("src.agent.runtime.AgentRuntime", _CapturingAgentRuntime)
     monkeypatch.setattr(
         "src.config.loader.load_runtime_agent_config",

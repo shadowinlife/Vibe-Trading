@@ -8,11 +8,11 @@ from decimal import Decimal
 
 import pytest
 
-from src.tools.paper_trade.portfolio.fx import (FxConversionPlan, FxRate, FxRateBook, NavBridgeTotal,
+from src.paper.matching.portfolio.fx import (FxConversionPlan, FxRate, FxRateBook, NavBridgeTotal,
     plan_conversions, total_nav_bridge, value_in_base_currency)
-from src.tools.paper_trade.portfolio.models import (Currency, FxConversion, FxSnapshot, MarketSession,
+from src.paper.matching.portfolio.models import (Currency, FxConversion, FxSnapshot, MarketSession,
     PortfolioBucket, PortfolioRequest, PortfolioState)
-from src.tools.paper_trade.portfolio.schema import PortfolioRequestError
+from src.paper.matching.portfolio.schema import PortfolioRequestError
 
 AS_OF = datetime(2026, 1, 5, 18, tzinfo=timezone.utc)
 VALUATION = datetime(2026, 1, 5, 19, tzinfo=timezone.utc)

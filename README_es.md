@@ -17,6 +17,11 @@
 </p>
 
 <p align="center">
+  <a href="https://x.com/Warren_Wu1"><img src="https://img.shields.io/badge/Sigue%20en%20X-Sigue%20los%20%C3%BAltimos%20avances-000000?style=for-the-badge&amp;logo=x&amp;logoColor=white" alt="Sigue en X – Sigue los últimos avances"></a>
+  <a href="https://haozhewu.substack.com"><img src="https://img.shields.io/badge/Substack-An%C3%A1lisis%20de%20mercado%20escrito%20con%20Vibe--Trading-FF6719?style=for-the-badge&amp;logo=substack&amp;logoColor=white" alt="Substack – Análisis de mercado escrito con Vibe-Trading"></a>
+</p>
+
+<p align="center">
   <a href="https://www.star-history.com/HKUDS/Vibe-Trading"><img src="https://api.star-history.com/badge?repo=HKUDS/Vibe-Trading&amp;type=trending" height="55" alt="Star History: GitHub Trending"/></a>
   <a href="https://trendshift.io/repositories/25527"><img src="https://trendshift.io/api/badge/trendshift/repositories/25527/daily" height="55" alt="Trendshift: daily ranking"/></a>
   <a href="https://www.star-history.com/HKUDS/Vibe-Trading"><img src="https://api.star-history.com/badge?repo=HKUDS/Vibe-Trading" height="55" alt="Star History: global star ranking"/></a>
@@ -64,16 +69,39 @@
   <a href="#-inicio-rápido"><img src="assets/pip-install.svg" height="45" alt="pip install vibe-trading-ai"></a>
 </p>
 
+<p align="center">
+  🎮 <strong>¿Y si dirigieras el banco central?</strong> Fija los tipos de interés, controla la inflación y evita una recesión en <a href="https://monetary.gameanything.cc/game/index.html?lang=en">Twelve Months at the Bank</a>, un juego creado con <a href="https://github.com/HKUDS/Game-Anything">Game-Anything</a>.
+</p>
+
 ## 📰 Noticias
+- **2026-12-17** 📊 **Carteras, Research Lab y verificación de brókeres** — [Compara cuentas](guides/portfolio-and-brokers.md#compare-independently-funded-accounts) y pide al agente que investigue por qué cambió el peso de una posición. En [Research Lab](guides/research-lab.md), repite el backtest con otros costes, guarda el informe en el proyecto y sigue la estrategia en una cuenta simulada. La [verificación del bróker](guides/portfolio-and-brokers.md#inspect-a-broker-profile) indica qué consultas de datos públicos funcionaron y no concede permisos para operar con dinero real.
+
+- **2026-12-16** 🔔 **Avisos en segundo plano, exportación de informes e historial de cartera** — Con el servidor activo, puedes [recibir resultados y avisos de fallos](guides/cli-and-api.md#task-notifications) por Telegram, Discord o correo aunque cierres el navegador y volver a la tarea desde el historial de avisos. Filtra los [informes de Agent, Desk, backtests y cartera](guides/cli-and-api.md#reports-and-exports) y exporta la versión elegida. Si cambia el original, actualiza la lista antes de descargar. Al cambiar de cuenta de bróker, solo verás las posiciones, la evolución del patrimonio y los informes que correspondan a la cuenta actual. Las instantáneas antiguas se conservan en el equipo. Usa `vibe-trading portfolio recover` para recuperarlas una a una tras verificar sus fuentes. La [configuración guiada](guides/cli-and-api.md#web-ui-settings) empieza por el modelo y continúa con las fuentes de datos, los brókeres y los avisos opcionales.
+
+- **2026-12-15** 🔄 **Arquitectura dúplex del agente e investigación por eventos** — [El chat web y `vibe-trading duplex`](guides/cli-and-api.md#keep-chatting-during-a-task) admiten instrucciones durante la ejecución. Las consultas de cotizaciones y estados financieros y los backtests compatibles pasan a segundo plano a los cinco segundos por defecto, o antes si llegan instrucciones. Los resultados vuelven al chat. Consulta aprobaciones, progreso e informes en la [bandeja de tareas](guides/cli-and-api.md#research-task-inbox). Un [servidor siempre activo](guides/cli-and-api.md#run-on-a-server-while-the-client-is-offline) sigue trabajando al desconectarte. [La rentabilidad, la caída máxima o los eventos externos](guides/cli-and-api.md#ask-a-question-when-an-event-arrives) pueden iniciar investigaciones con aprobación por defecto o ejecución automática opcional. Con el servicio activo, las [automatizaciones](guides/cli-and-api.md#scheduled-research) liquidan a diario las nuevas cuentas simuladas y sombra por defecto y revisan las tesis nuevas al cabo de 1, 3 y 6 meses. Las tareas importadas quedan en pausa. La investigación automática y los resúmenes pueden generar costes de uso del modelo. [`alpha bench --costs`](guides/research.md#strategy--backtesting) compara la rentabilidad del factor con mayor ratio de información dentro de la muestra antes y después del deslizamiento, el impacto de mercado y el coste del préstamo de valores. Las órdenes simuladas comparten un límite de volumen por símbolo y vela de cinco minutos. `/desk` sustituye a `/swarm`, conserva los informes y comparte el presupuesto de cada paso entre participantes y reintentos.
+
+<details>
+<summary>Noticias anteriores</summary>
+
+- **2026-12-14** 🧩 **Forma un equipo en Desk y pide una revisión independiente** — Elige «Formar equipo» o arrastra los roles al lienzo, bloquea pasos y guarda el flujo. Durante la investigación, un analista puede invitar a un especialista a repetir el cálculo de forma independiente con una sola llamada al modelo. Desk comprueba ambos escenarios, base y de estrés, con el mismo umbral. La presidencia puede centrarse en la decisión y el informe final. Si el trabajo se interrumpe, retómalo desde los resultados verificados. [Guía de la vista previa de Desk](guides/research.md#desk-workflows)
+
+- **2026-12-13** 📊 **Simulación de operaciones y cuentas sombra** — Pide al agente que extraiga una estrategia de tu historial, revise las operaciones pasadas con esas reglas y la pruebe en distintos mercados. Sigue su rendimiento futuro en una cuenta simulada o compáralo con tus operaciones reales en una cuenta sombra al actualizar el historial. Con la liquidación automática activada, el proceso diario habitual no consume tokens del modelo. El agente solo diagnostica incidencias. No se envían órdenes al bróker.
+
+- **2026-12-12** 🔬 **Vista previa de Desk para investigar con varios agentes** — Inicia un estudio con `/desk run` y sigue conversando mientras se ejecuta. El agente principal reparte el trabajo entre especialistas, cita las fuentes del informe y señala qué falta por verificar. Tanto el agente principal como los especialistas con permisos de cálculo pueden probar estrategias de compra y mantenimiento y de cruce de medias móviles en un entorno aislado. Comparten un presupuesto de tokens que reserva una parte para el informe final. La vista previa aún no ha superado las pruebas de lanzamiento.
+
+- **2026-12-11** 🛠️ **Correcciones en fundamentales SEC, opciones, atribución y el bucle del agente** — Los fundamentales SEC ya no combinan cifras que una empresa presentó en dos monedas: un Q4 fiscal, un total de los últimos doce meses, una tasa de crecimiento o un ratio cuyos datos mezclan monedas queda vacío en lugar de calcularse (el crecimiento de ingresos de una empresa salía 30% al dividir dólares entre euros). Un Q4 fiscal estimado a partir del 10-K se mantiene en el historial point-in-time cuando el Q4 directo solo se presenta un año después, las acciones diluidas siguen el periodo trimestral o anual solicitado y el crecimiento está disponible desde el primer día de una consulta corta. En los backtests de opciones cada pata se ejecuta en la siguiente barra de su propio subyacente, así que un día en que solo cotizó otro subyacente ya no la ejecuta a un precio viejo, y una señal fechada ese día queda registrada como rechazo con su motivo. La atribución Brinson cuenta la barra de apertura del benchmark y ya no pondera dos veces la parte invertida por la exposición (un 10% con 50% de exposición aparecía como 5%). Risk X-Ray anualiza las barras intradía según las barras de cada sesión, se conserva un benchmark cuyo primer cierre es negativo y la caché opcional de cargadores separa las consultas intradía y de día completo de una misma fecha. En el bucle del agente, una lectura colocada tras una escritura en el mismo lote se ejecuta después de esa escritura, una respuesta que repite un id de tool-call se vuelve a pedir, los nodos de swarm dejan de reutilizar lecturas tras sus propias escrituras, los hooks PostToolUse reciben como error los errores devueltos por una herramienta, un seguimiento que repite la pregunta original sobrevive a un reinicio y el resumen de traspaso de una sesión larga ya no se compacta. Además: los flujos de caja en línea se validan contra la moneda declarada, las clases de acciones de EE. UU. con punto como `BRK.B` tienen su propia búsqueda de noticias, los backtests archivados en carpetas anidadas vuelven a listarse, los resultados de herramientas demasiado grandes se guardan donde `read_file` los encuentra y las ejecuciones de BYMA se pueden reproducir en Research Lab. [#2542](https://github.com/HKUDS/Vibe-Trading/issues/2542) · [#2532](https://github.com/HKUDS/Vibe-Trading/issues/2532) · [#2547](https://github.com/HKUDS/Vibe-Trading/issues/2547) · [#2549](https://github.com/HKUDS/Vibe-Trading/issues/2549) · [#2529](https://github.com/HKUDS/Vibe-Trading/issues/2529)
+
+- **2026-12-10** 🗂️ **Proyectos de investigación y correcciones de backtest y datos** — Cada tema de investigación es ahora un proyecto en `~/.vibe-trading/projects/`, con sus ideas (hipótesis, estrategias, factores), notas y enlaces a los backtests, tesis y objetivos que las respaldan. Las hipótesis, el almacén de estrategias, el descubrimiento de estrategias y los artefactos de investigación se integran en él, y sus 17 herramientas de investigación pasan a ser dos, `project` y `project_write`; las herramientas de autopilot de investigación se eliminan y el agente escribe por sí mismo la configuración y el código de señales de una estrategia. Una sesión web o de CLI se une a un proyecto con su primera escritura de investigación; las preguntas y los backtests simples nunca lo hacen. Los proyectos tienen una página web, rutas REST, el comando `vibe-trading project` y herramientas MCP. Los datos existentes se importan una sola vez a un proyecto llamado "Imported", los ids antiguos siguen funcionando y los almacenes antiguos no se tocan. En nuestras pruebas el agente eligió la primera acción correcta con más frecuencia (82–85 % frente a 77–78 %, y 83 % frente a 63–71 % en un conjunto reservado) con el mismo coste de entrada. Correcciones: una cartera de divisas, sola o dentro de un fondo multimercado, se cierra por stop-out al llegar a su nivel de margen (nuevo `stop_out_level`, 0,5 por defecto) en lugar de llegar a un patrimonio negativo; el histórico diario de Tushare pagina hasta la fecha de inicio en vez de devolver solo las últimas 2.000 filas; las peticiones intradía de brókeres indios y las series de correlación se calculan en barras; una radiografía de riesgo con cripto y acciones ya no pierde los movimientos del fin de semana; las comisiones personalizadas de futuros chinos se cobran sobre el nocional del contrato; los días medios de tenencia son días en los backtests intradía; un valor terminal por múltiplo de salida se descuenta al final del último año; y los nodos de swarm vuelven a resolver símbolos y obtener datos de mercado. El arranque ya no contacta con OKX ni Yahoo, se elimina la fuente Stooq (25 fuentes), el paquete requiere Python inferior a 3.15 y la recuperación de memoria ya no coincide por "on" o "no". [#2522](https://github.com/HKUDS/Vibe-Trading/pull/2522) · [#2523](https://github.com/HKUDS/Vibe-Trading/issues/2523) · [#2520](https://github.com/HKUDS/Vibe-Trading/issues/2520) · [#2472](https://github.com/HKUDS/Vibe-Trading/issues/2472)
+
+- **2026-12-09** 🧠 **Memoria reconstruida en torno a tus reglas y tesis de inversión** — La memoria entre sesiones ahora son archivos simples en `~/.vibe-trading/memory/`. `USER.md` guarda tu perfil y tus reglas; el agente lo lee pero nunca lo edita. Cada nota registra la sesión y las herramientas que la produjeron. `theses/` guarda una tesis de inversión por instrumento, con un precio de entrada obtenido por una herramienta y revisiones a 1, 3 y 6 meses que solo usan precios hasta la fecha de cada revisión. Un diario de una línea por turno permite que una sesión nueva vea en qué trabajaste la última vez. El agente no puede modificar las notas que escribiste; se rechazan credenciales, números de tarjeta y números de pasaporte o de documento de identidad; los hechos se marcan como desactualizados a los 90 días, las notas de contexto a los 30 y las opiniones a los 14; la memoria recuperada se etiqueta como no evidencia. En las preguntas de asesoría financiera de PersonaMem, la nueva memoria acertó alrededor del 71 % frente al 57 % de la anterior, y en nuestras pruebas de varias sesiones usó un 13 % menos de entrada. Se añaden `vibe-trading memory edit` y `vibe-trading memory theses`. Las notas existentes se migran en el primer arranque, con copia de seguridad; se eliminan la antigua capa de puntuación, decaimiento y consolidación y los ajustes `VT_MEMORY*`. [9eb6a6b97](https://github.com/HKUDS/Vibe-Trading/commit/9eb6a6b9757dd7f033003344164a1d4be5975cce) · [673ff8b8f](https://github.com/HKUDS/Vibe-Trading/commit/673ff8b8fb37732429e203ad6b4cf2fb219239c4)
+
+- **2026-12-08** 🧰 **Herramientas que se cargan cuando hacen falta, reintentos en MCP externos y corrección del filtro de Hong Kong** — El agente empieza con un catálogo que describe cada herramienta en una frase y carga la definición completa de una herramienta solo cuando la necesita; al cargar una skill se cargan también las herramientas que nombra, y `load_tools` permite buscar en el catálogo por palabras clave. En nuestras pruebas con una ventana de contexto de 16K, una ejecución usó un 43% menos de entrada y terminó un 36% antes, con la misma calidad de respuesta en una ventana de 128K. Un servidor MCP externo con muchas herramientas aparece en una sola línea con los nombres cortos de sus herramientas. La nueva opción de servidor `readonlyTools` declara herramientas de solo lectura, que pueden reintentarse tras un error transitorio; las demás herramientas externas siguen sin repetirse dentro de un mismo turno. El universo de Hong Kong de `screen_market` ya no incluye contratos de futuros de China continental, y todos los parámetros de las herramientas tienen ahora una descripción. [#2517](https://github.com/HKUDS/Vibe-Trading/pull/2517)
 
 - **2026-12-07** 🧹 **Catálogo de skills más ligero y actualización de seguridad de dependencias** — Cuatro skills que se solapaban se fusionan con la skill que cubre el mismo terreno (`earnings-forecast` → `earnings-revision`, `macro-analysis` → `global-macro`, `perp-funding-basis` → `crypto-derivatives`, `sec-edgar` → `edgar-sec-filings`), y quedan 87; una configuración de swarm guardada que nombre una skill antigua debe usar el nombre nuevo. Cada skill tiene ahora una descripción de una línea en inglés y, con una ventana de contexto pequeña, el prompt del sistema muestra solo la primera frase o solo los nombres, sin omitir ninguna skill. La primera lectura de `load_skill` lista los archivos de referencia de la skill, y las skills ya no piden al agente ejecutar `pip install`. Se actualizan las dependencias de Python, la web, el escritorio y la wiki para cerrar las alertas abiertas de Dependabot; el lock de Python pasa a openai 3.x. [#2507](https://github.com/HKUDS/Vibe-Trading/pull/2507) · [#2508](https://github.com/HKUDS/Vibe-Trading/pull/2508)
 
 - **2026-12-06** 🛠️ **Correcciones en documentos SEC, deterioro de estrategias y herramientas de datos** — La lectura de un ítem de un 8-K ya no se corta en una referencia cruzada como "Item 9.01 of this report", reconoce encabezados con letra como "Item 9.01(d)" y termina antes del bloque de firmas del informe. El deterioro de una estrategia compara su Sharpe reciente con su propia referencia, y una tarea de swarm que pide un archivo nuevo sin nombrarlo solo se completa cuando se escribe un archivo de ese tipo. Los códigos 920xxx de la Bolsa de Pekín se resuelven a `.BJ`, la ruta de respaldo de Tushare para el dragón-tigre devuelve los puestos como BUY/SELL, una lectura ausente del índice Fear & Greed es un error y no 0, el ejemplo harmonic distingue un Bat de un Gartley y la página de comparación muestra la volatilidad de cada backtest. [#2460](https://github.com/HKUDS/Vibe-Trading/issues/2460) · [#2486](https://github.com/HKUDS/Vibe-Trading/issues/2486) · [#2488](https://github.com/HKUDS/Vibe-Trading/issues/2488) · [#2471](https://github.com/HKUDS/Vibe-Trading/issues/2471) · [#2453](https://github.com/HKUDS/Vibe-Trading/issues/2453)
 
 - **2026-12-05** 🛠️ **Correcciones de investigación y retirada de mootdx** — La auditoría de informes comprueba los ceros explícitos y conserva las unidades de millones y miles de millones en USD. Los estudios de eventos ordenan las observaciones por fecha, las cópulas de Clayton y Frank mantienen la precisión cerca de la independencia y las consultas en coreano y kana japonés encuentran recuerdos relacionados. Se eliminaron la fuente mootdx para acciones chinas y su habilidad incluida; las configuraciones guardadas deben usar `auto` u otra fuente como `tencent`. El orden predeterminado de fuentes para acciones chinas no cambia. La versión de OpenTelemetry API se limita a menos de 1.46 para mantener la compatibilidad con el registro de FastAPI. [#2498](https://github.com/HKUDS/Vibe-Trading/issues/2498) · [#2499](https://github.com/HKUDS/Vibe-Trading/issues/2499) · [#2458](https://github.com/HKUDS/Vibe-Trading/issues/2458) · [#2463](https://github.com/HKUDS/Vibe-Trading/issues/2463) · [#2489](https://github.com/HKUDS/Vibe-Trading/issues/2489) · [218ed435c](https://github.com/HKUDS/Vibe-Trading/commit/218ed435cdb89316a3432f08c9dd124809e7f5df) · [bfc999507](https://github.com/HKUDS/Vibe-Trading/commit/bfc999507416d9b820af95da9b4f842b1fd2c790)
-
-<details>
-<summary>Noticias anteriores</summary>
 
 - **2026-12-04** 🛠️ **Correcciones del historial de operaciones y retirada de Pixel Office** — La importación de operaciones interpreta decimales con coma como `12,50`, convierte las fracciones de día de Excel en exportaciones de Futu y Eastmoney e infiere el mercado por el sufijo del símbolo de Futu cuando falta la columna Market. Pixel Office ya no está disponible en la web, CLI, API ni las herramientas del agente. [fe5ce8983](https://github.com/HKUDS/Vibe-Trading/commit/fe5ce8983) · [9761d04e8](https://github.com/HKUDS/Vibe-Trading/commit/9761d04e8ea2253ff50d25f06a174dd00b56a705)
 
@@ -201,8 +229,8 @@ Vibe-Trading convierte preguntas financieras en informes, pruebas históricas ej
 | Simular y revisar operaciones | Sigue las ejecuciones diarias y el valor liquidativo en `/paper-trading`. Revisa el diario con `/journal` y `/shadow` en la CLI. |
 | Agregar cuentas y comparar pesos | Abre `/portfolio` para ver posiciones y cambios de asignación. [Brókeres compatibles](#compatibilidad-por-bróker) |
 | Explorar opciones y correlaciones | Usa `/options` para pagos y griegas de varias patas, o `/correlation` para identificar regímenes de mercado. |
-| Coordinar investigaciones | Inicia un [equipo Swarm](guides/research.md#swarm-workflows) o programa un informe en `/scheduled`. |
-| Recuperar la evidencia | Busca [investigaciones con historial](guides/research.md#versioned-research-artifacts) por fecha en `/research-artifacts`, compara dos revisiones y exporta la serie completa o una comparación seleccionada como JSON o Markdown. |
+| Coordinar investigaciones | Inicia un [equipo Desk](guides/research.md#desk-workflows) o programa un informe en `/scheduled`. |
+| Guardar la investigación en un proyecto | Abre `/projects` para ver las ideas, notas fechadas y ejecuciones que una pregunta de investigación ha reunido entre sesiones, compara revisiones de notas y expórtalas como JSON o Markdown. Un chat web o de la CLI se une al proyecto en el que guarda por primera vez; puedes vincularlo o desvincularlo desde el chat web o con `vibe-trading project attach`. [Proyectos de investigación](guides/research.md#research-projects) |
 
 ## ⚡ Ejemplo rápido
 
@@ -223,11 +251,11 @@ Abre **Run Detail** para comparar ambas estrategias, revisar las operaciones dur
 | Obtener datos | Descarga las velas históricas de BTC-USDT y verifica su procedencia y sus fechas. |
 | Ejecutar | Escribe y prueba la estrategia. El directorio de ejecución guarda la estrategia, las operaciones y la curva de capital. |
 | Validar | Compara con comprar y mantener. Revisa rotación, caída máxima y avisos de validación junto con la rentabilidad. |
-| Revisar | Reabre la ejecución o cambia los parámetros. También puedes guardar una conclusión fechada y revisarla cuando aparezca nueva evidencia. |
+| Revisar | Reabre la ejecución o cambia los parámetros. Guarda la conclusión en un proyecto de investigación y revísala cuando aparezca nueva evidencia. |
 
 ## 📡 Fuentes de datos y alternativas
 
-Hay **27 fuentes de datos de mercado**. Con `source: "auto"` se identifica el mercado por el símbolo y se prueban las fuentes en el orden configurado.
+Hay **26 fuentes de datos de mercado**. Con `source: "auto"` se identifica el mercado por el símbolo y se prueban las fuentes en el orden configurado.
 
 | Mercado | Orden de consulta |
 |---|---|
@@ -255,16 +283,16 @@ También puedes elegir una fuente. Instala `vibe-trading-ai[ashare]` para consul
 |---|---|
 | Alpha Zoo | Evalúa señales de Qlib, Alpha101, GTJA y las bibliotecas académica y fundamental. Compara coeficientes de información por horizonte y valida en ventanas sucesivas. |
 | Motores de backtesting | Modela límites de precio de acciones A, financiación cripto y márgenes de futuros. Comparte capital entre mercados y revisa cada ejecución. |
-| Laboratorio de opciones | Construye spreads pata a pata. Compara el pago al vencimiento con las griegas y varía el precio al contado y la volatilidad implícita. Exporta la solicitud y el resultado exactos del análisis como JSON o toda la cuadrícula de vencimiento y escenarios como CSV. La herramienta `options_strategy_compare` del agente/MCP compara hasta cuatro estrategias en una misma cuadrícula de precio al contado/IV y muestra el P&L relativo a la estrategia base. |
+| Laboratorio de opciones | Construye spreads pata a pata. Compara el pago al vencimiento con las griegas y varía el precio al contado y la volatilidad implícita. Exporta la solicitud y el resultado exactos del análisis como JSON o toda la cuadrícula de vencimiento y escenarios como CSV. La herramienta `options_payoff` / `analyze_options_payoff` del agente/MCP compara hasta seis estrategias en una misma cuadrícula de precio al contado/IV y muestra el P&L relativo a la estrategia base. |
 | Riesgo de cartera | Analiza caídas, VaR y pérdida esperada en la cola. Separa asignación y selección con la atribución de Brinson y observa cambios en la correlación. |
-| Seguimiento de estrategias | Registra una estrategia con su evidencia y sigue la evolución del ratio de Sharpe o del coeficiente de información del factor. |
+| Seguimiento de estrategias | Guarda una estrategia o un factor como idea en un proyecto de investigación. Los backtests etiquetados con su id forman su historial de mediciones, un análisis de deterioro avisa si caen el ratio de Sharpe o el coeficiente de información, y una estrategia guardada solo se recomienda con evidencia por régimen suficiente y reciente. |
 
 ### Cuentas y operativa
 
 | Función | Uso |
 |---|---|
 | Cartera | Agrupa posiciones de cuentas de solo lectura o importa un archivo de extraETF. Introduce pesos objetivo para ver el cambio de valor por posición. |
-| Simulación | Avanza un día bursátil en una cuenta guardada y revisa ejecuciones, efectivo y valor liquidativo. También puedes reproducir aparte una sesión de acciones A en pasos de cinco minutos. La herramienta `paper_trade_reconcile` del agente/MCP verifica de forma independiente comisiones, efectivo, posiciones y la aritmética del NAV sin acceder al mercado ni al bróker. |
+| Simulación | Crea una cuenta diaria o de cinco minutos para acciones A chinas con efectivo o posiciones iniciales. Simula y verifica órdenes sin guardar. [`paper_trade`](agent/src/paper/README.md) |
 | Cuenta espejo | Importa tu diario del bróker, analiza comisiones y hábitos y compara las operaciones reales con una reproducción basada en reglas. |
 | Conexión al bróker | Configura la conexión en la CLI o la web y prueba una lectura. Define símbolos y límites de orden y exposición antes de activar la operativa real. El interruptor de emergencia la detiene. |
 
@@ -272,9 +300,9 @@ También puedes elegir una fuente. Instala `vibe-trading-ai[ashare]` para consul
 
 | Función | Uso |
 |---|---|
-| Swarm | Convoca un comité alcista y bajista o un equipo cuantitativo y lee sus informes. |
+| Desk | Convoca un comité alcista y bajista o un equipo cuantitativo y lee sus informes. |
 | Informes programados | Elige un informe de apertura, un seguimiento de resultados o una revisión de cartera. Programa el envío a Slack, Telegram o correo configurados. |
-| Historial de análisis | Busca sesiones y reabre ejecuciones. También puedes guardar conclusiones fechadas con evidencia y comparar revisiones de una tesis. |
+| Historial de análisis | Busca sesiones y reabre ejecuciones. Guarda conclusiones fechadas con su evidencia en un proyecto de investigación y compara revisiones de una tesis. |
 | Registro de ejecución | Consulta los datos, el modelo, el registro y las referencias de las métricas. Reabre operaciones y curva de capital para comprobar una cifra. |
 
 ### Compatibilidad por bróker
@@ -336,7 +364,7 @@ https://github.com/user-attachments/assets/ac79426e-f3f7-4349-b0d5-d997a2725784
 
 ## 🚀 Inicio rápido
 
-Instala el paquete con Python 3.11 o posterior, elige el proveedor del modelo en el asistente y abre la CLI.
+Instala el paquete con Python 3.11 a 3.14, elige el proveedor del modelo en el asistente y abre la CLI.
 
 ```bash
 pip install vibe-trading-ai
@@ -363,20 +391,20 @@ Abre la terminal con `vibe-trading` y escribe `/help` para ver los comandos.
 | Comando | Uso |
 |---|---|
 | `/model` | Cambiar de proveedor o modelo en la sesión. |
-| `/history` | Reanudar una conversación anterior. |
+| `/history` | Listar sesiones guardadas. |
 | `/show <run-id>` | Ver una ejecución guardada. |
-| `/pine` | Exportar la estrategia como indicador de Pine Script. |
+| `/pine <run_id>` | Mostrar el archivo Pine Script existente de la ejecución. |
 
-Desde el shell, `vibe-trading alpha list` enumera las bibliotecas de factores y `vibe-trading playbook list` las plantillas de investigación periódica.
+Desde el shell, `vibe-trading alpha list` enumera las bibliotecas de factores, `vibe-trading playbook list` las plantillas de investigación periódica y `vibe-trading project list` tus proyectos de investigación.
 
 ## 💡 Ejemplos
 
-- Compara AAPL y MSFT en 2024. ¿En qué mes se produjo la mayor diferencia de rentabilidad? Retoma el chat con `/history`.
+- Compara AAPL y MSFT en 2024. ¿En qué mes se produjo la mayor diferencia de rentabilidad? Retoma el chat con `vibe-trading resume <session_id>`.
 - Analiza el historial exportado con `/journal` y contrástalo con una alternativa basada en reglas con `/shadow`.
 - Elige una acción y sigue los argumentos alcistas y bajistas hasta el informe final.
 
 ```bash
-vibe-trading --swarm-run investment_committee '{"target":"TSLA","market":"US"}'
+vibe-trading desk run investment_committee '{"target":"TSLA","market":"US"}'
 ```
 
 ## 🌐 Servidor API
@@ -440,7 +468,7 @@ Vibe-Trading forma parte del ecosistema de agentes de **[HKUDS](https://github.c
 | Área | Disponible | Próximo |
 |---|---|---|
 | Simulación | Las cuentas diarias conservan efectivo, ejecuciones y valor liquidativo entre sesiones. Una simulación aparte reproduce una sesión de acciones A en pasos de cinco minutos. | Ejecución opcional limitada por la cuota del volumen negociado ([#2128](https://github.com/HKUDS/Vibe-Trading/pull/2128), borrador). |
-| Investigación | Las fichas guardan métricas y evidencia del backtest. Las investigaciones fechadas conservan su historial de revisiones y se pueden buscar. | Datos financieros estructurados en las investigaciones guardadas ([#2164](https://github.com/HKUDS/Vibe-Trading/pull/2164), en revisión). |
+| Investigación | Las fichas guardan métricas y evidencia del backtest. Los proyectos de investigación conservan entre sesiones ideas, notas versionadas (incluidos datos financieros estructurados) y las ejecuciones en que se basan. | Evidencia por régimen de las etapas de muestra reservada, sombra y real; hoy solo se calcula evidencia de backtest. |
 | Opciones | Pagos multipata, griegas y escenarios de precio al contado × IV. | Cuadrícula interactiva de volatilidad implícita en `/options`. |
 
 ## Cita

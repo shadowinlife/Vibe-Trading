@@ -1,10 +1,11 @@
 """Offline reconciliation of pt-v2.0 portfolio documents by dispatch.
 
-The existing ``paper_trade_reconcile`` tool keeps its name, signature and
-legacy single-market output. A portfolio document is dispatched only when the
-result declares ``paper_trade_step`` + ``mode=portfolio`` +
-``schema_version=pt-v2.0``; every legacy document still follows the original
-ledger-only path byte for byte.
+The unified ``paper_trade`` tool's ``reconcile`` action keeps the legacy
+single-market checks. A portfolio document is dispatched only when the
+result declares ``paper_trade_step`` (or ``paper_trade``) + ``mode=portfolio``
++ ``schema_version=pt-v2.0``; every legacy document still follows the original
+ledger-only path. Portfolio reports keep ``tool="paper_trade_reconcile"``;
+legacy reports now declare ``tool="paper_trade"``.
 """
 
 from __future__ import annotations
@@ -26,23 +27,23 @@ PORTFOLIO_GOLDENS = (
 LEGACY_GOLDENS = {
     "cn_a_orders_single_day.json": (
         {"cash": 200000.0, "positions": []},
-        "a432f5d494f2b7c2ca1d802bb1c3997fd9144891da88421861bd3a93cfcd2800",
+        "12eacbbfc4c777803c354271a4e6f39992f8266f2cab204bee8bc606e6811727",
     ),
     "hk_orders_single_day.json": (
         {"cash": 100000.0, "positions": []},
-        "78d703cb2ef83cc80896694304a5f8e438e91c4aaeb06615c0900066195add53",
+        "d4cde6463f28a42726e938f6c6f7ee4deb1c92cfc80f89b21523a8ff5a408ab4",
     ),
     "us_orders_single_day.json": (
         {"cash": 50000.0, "positions": []},
-        "1b62cbc37e121ff343bbfc2be0e6d0820a876b505811f751deeb26769633437a",
+        "921572bb40f7c51a316dabc336419354911b2c8fb2304f3d86069b7c4d10984b",
     ),
 }
 
 
 def _tool():
-    from src.tools.paper_trade_reconcile_tool import PaperTradeReconcileTool
+    from src.tools.paper_account_tool import PaperTradeTool
 
-    return PaperTradeReconcileTool()
+    return PaperTradeTool()
 
 
 def _document(name: str) -> dict:
@@ -51,7 +52,9 @@ def _document(name: str) -> dict:
 
 def _execute(document: dict, account_state: dict | None = None) -> dict:
     state = copy.deepcopy(account_state or document["opening_portfolio"])
-    return json.loads(_tool().execute(account_state=state, result=document))
+    return json.loads(
+        _tool().execute(action="reconcile", account_state=state, result=document)
+    )
 
 
 @pytest.mark.parametrize("name", PORTFOLIO_GOLDENS)
@@ -312,7 +315,7 @@ def test_malformed_portfolio_result_returns_a_stable_error() -> None:
     payload = _execute(document)
 
     assert payload["status"] == "error"
-    assert payload["tool"] == "paper_trade_reconcile"
+    assert payload["tool"] == "paper_trade"
     assert "successful pt-v2.0 portfolio document" in payload["error"]
 
 
@@ -330,17 +333,17 @@ def test_mcp_wrapper_accepts_both_account_state_shapes() -> None:
 
     portfolio = _document("portfolio_explicit_cn_hk_us.json")
     portfolio_payload = json.loads(
-        mcp_server.paper_trade_reconcile(
-            account_state=copy.deepcopy(portfolio["opening_portfolio"]),
-            result=portfolio,
-        )
+        mcp_server.paper_trade("reconcile", {
+            "account_state": copy.deepcopy(portfolio["opening_portfolio"]),
+            "result": portfolio,
+        })
     )
     legacy = _document("cn_a_orders_single_day.json")
     legacy_payload = json.loads(
-        mcp_server.paper_trade_reconcile(
-            account_state={"cash": 200000.0, "positions": []},
-            result=legacy,
-        )
+        mcp_server.paper_trade("reconcile", {
+            "account_state": {"cash": 200000.0, "positions": []},
+            "result": legacy,
+        })
     )
 
     assert portfolio_payload["reconciled"] is True
@@ -352,6 +355,6 @@ def test_legacy_reconcile_output_remains_byte_identical(name: str) -> None:
     account_state, expected_sha256 = LEGACY_GOLDENS[name]
     document = _document(name)
 
-    raw = _tool().execute(account_state=account_state, result=document)
+    raw = _tool().execute(action="reconcile", account_state=account_state, result=document)
 
     assert hashlib.sha256(raw.encode()).hexdigest() == expected_sha256

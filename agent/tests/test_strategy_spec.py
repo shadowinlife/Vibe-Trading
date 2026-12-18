@@ -48,12 +48,11 @@ FROZEN_TOOL_NAMES = frozenset(
         "web_search",
         "read_url",
         "backtest",
-        "paper_trade_step",
+        "paper_trade",
         "quantlib_call",
         "factor_analysis",
         "alpha_zoo",
-        "list_strategies",
-        "get_strategy_evidence",
+        "project",
     }
 )
 
@@ -386,7 +385,7 @@ def test_gap_order_is_stable_and_sorted() -> None:
 
 def test_allowlist_is_exactly_the_frozen_names() -> None:
     assert isinstance(ALLOWED_STRATEGY_TOOLS, frozenset)
-    assert len(ALLOWED_STRATEGY_TOOLS) == 21
+    assert len(ALLOWED_STRATEGY_TOOLS) == 20
     assert ALLOWED_STRATEGY_TOOLS == FROZEN_TOOL_NAMES
 
 

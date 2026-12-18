@@ -3,7 +3,7 @@
 A long analysis turn that keeps emitting chunks must complete even when its
 total duration exceeds the idle window; only a genuinely silent stream is cut,
 and that cut is retryable. These tests lock the caller-side decoupling
-(SessionRequest and the swarm NodeModel), the idle-primary provider behavior,
+(SessionRequest), the idle-primary provider behavior,
 the regeneration retry semantics, and both proxy/direct forms.
 """
 
@@ -18,7 +18,6 @@ from langchain_core.messages import AIMessageChunk
 from src.kernel.contracts import LLMResponse
 from src.providers.response import ProviderStreamError
 from src.session.request import SessionRequest
-from src.swarm.node import NodeModel, NodeStop
 from tests.provider_helpers import chat_with_adapter
 
 
@@ -190,53 +189,6 @@ def test_silent_stream_idle_timeout_is_retryable(monkeypatch, proxy):
     assert caught.value.retryable
     assert adapter.closed
     assert adapter.invoke_called == 0
-
-
-def _node_model(llm, budget):
-    stop = NodeStop(None, budget)
-    return NodeModel(llm, stop, lambda *a: None, lambda *a: None)
-
-
-def test_node_model_honors_idle_window_separately_from_node_budget():
-    llm = _RecordingLLM()
-    model = _node_model(llm, 1800.0)
-    model.stream_chat(
-        [{"role": "user", "content": "hi"}],
-        timeout=None,
-        idle_timeout_s=300.0,
-        on_text_chunk=lambda d: None,
-    )
-    call = llm.calls[0]
-    assert call["idle_timeout_s"] == 300.0
-    assert call["timeout"] == pytest.approx(1800.0, abs=2.0)
-
-
-def test_node_model_disabled_idle_falls_back_to_total():
-    llm = _RecordingLLM()
-    model = _node_model(llm, 1800.0)
-    model.stream_chat(
-        [{"role": "user", "content": "hi"}],
-        timeout=None,
-        idle_timeout_s=None,
-        on_text_chunk=lambda d: None,
-    )
-    call = llm.calls[0]
-    assert call["timeout"] == pytest.approx(1800.0, abs=2.0)
-    assert call["idle_timeout_s"] == call["timeout"]
-
-
-def test_node_model_total_bounded_by_node_budget():
-    llm = _RecordingLLM()
-    model = _node_model(llm, 60.0)
-    model.stream_chat(
-        [{"role": "user", "content": "hi"}],
-        timeout=None,
-        idle_timeout_s=300.0,
-        on_text_chunk=lambda d: None,
-    )
-    call = llm.calls[0]
-    assert call["timeout"] == pytest.approx(60.0, abs=2.0)
-    assert call["idle_timeout_s"] == 300.0
 
 
 class _FlakyRecordingLLM:

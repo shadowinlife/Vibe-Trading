@@ -2,8 +2,11 @@
 name: trade-journal
 description: "Analyze a broker trade export (Tonghuashun, Eastmoney, Futu or generic) with analyze_trade_journal: trading profile and four behavior diagnostics. Use when the user uploads their trades."
 category: tool
+tools: [analyze_trade_journal]
 ---
 # Trade Journal Analysis
+
+For personal strategy extraction, historical validation or future tracking, load the shadow-account skill after the journal analysis. Include both winning and losing trades.
 
 ## Purpose
 
@@ -78,6 +81,10 @@ analyze_trade_journal(file_path="uploads/xxx.csv", filter_expr="market=china_a")
 Note: PnL uses FIFO lot matching; unmatched open positions are excluded from
 win rate / PnL ratio (only closed round-trips count). Drawdown starts from
 zero realized PnL, so the first losing close counts.
+
+Use one fee total or separate components. Report any missing dividend credits.
+`total_dividends` sums the cash amounts. `total_pnl` deducts the dividend fees
+as well as the matched trading fees. Do not deduct the same fee again.
 
 For mixed-currency journals, `total_pnl`, `total_dividends`, `max_drawdown`
 and `profit_loss_ratio` are currency-keyed objects. Present each currency

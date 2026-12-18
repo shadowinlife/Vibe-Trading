@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from src.tools.paper_trade.portfolio import errors, fx, ledger, numeric, schema
-from src.tools.paper_trade.portfolio.models import Currency, FeeModel, JsonValue, Market, PortfolioBucket
+from src.paper.matching.portfolio import errors, fx, ledger, numeric, schema
+from src.paper.matching.portfolio.models import Currency, FeeModel, JsonValue, Market, PortfolioBucket
 
 
 def test_consolidated_error_and_helpers_are_single_source_objects() -> None:

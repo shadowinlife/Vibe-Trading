@@ -1,4 +1,4 @@
-"""Tests for memory GC, find_relevant weighting, and RememberTool reinforce."""
+"""Tests for memory GC, find_relevant weighting, and lifecycle reinforce."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import pytest
 from src.config.accessor import reset_env_config
 from src.memory.lifecycle import MemoryLifecycle
 from src.memory.persistent import PersistentMemory
-from src.tools.remember_tool import RememberTool
+from src.memory.mcp_adapter import MemoryMCPAdapter
 
 
 @pytest.fixture(autouse=True)
@@ -425,27 +425,26 @@ class TestFindRelevantImportanceWeighting:
 
 
 # ---------------------------------------------------------------------------
-# 3. RememberTool reinforce
+# 3. Reinforce (old-stack lifecycle via the MCP adapter facade)
 # ---------------------------------------------------------------------------
 
 
-class TestRememberToolReinforce:
+class TestReinforce:
     def test_reinforce_action_success(self, tmp_path: Path, monkeypatch) -> None:
-        """RememberTool reinforce action should return ok status."""
+        """The old-stack reinforce path returns an ok envelope."""
         monkeypatch.setenv("VT_MEMORY_QUALITY", "1")
+        reset_env_config()
         _create_memory_file(tmp_path, "tool-mem", quality_score=0.5)
         pm = PersistentMemory(memory_dir=tmp_path)
-        tool = RememberTool(memory=pm)
-        result = tool.execute(action="reinforce", title="tool-mem", event="task_success")
-        assert '"status": "ok"' in result
+        adapter = MemoryMCPAdapter(memory=pm)
+        result = adapter.memory_reinforce(name="tool-mem", event="task_success")
+        assert result["status"] == "ok"
 
     def test_reinforce_missing_params(self, tmp_path: Path) -> None:
-        """Missing title or event should return error."""
+        """The facade requires name and event; the MCP boundary envelopes the error."""
         pm = PersistentMemory(memory_dir=tmp_path)
-        tool = RememberTool(memory=pm)
-        # Missing event
-        result = tool.execute(action="reinforce", title="some-mem")
-        assert '"status": "error"' in result
-        # Missing title
-        result2 = tool.execute(action="reinforce", event="task_success")
-        assert '"status": "error"' in result2
+        adapter = MemoryMCPAdapter(memory=pm)
+        with pytest.raises(TypeError):
+            adapter.memory_reinforce(name="some-mem")  # missing event
+        with pytest.raises(TypeError):
+            adapter.memory_reinforce(event="task_success")  # missing name

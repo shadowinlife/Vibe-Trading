@@ -18,8 +18,8 @@ import pandas as pd
 import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 
-from src.tools.paper_trade.portfolio import run_portfolio_step
-from src.tools.paper_trade.portfolio.schema import load_portfolio_contract_schema
+from src.paper.matching.portfolio import run_portfolio_step
+from src.paper.matching.portfolio.schema import load_portfolio_contract_schema
 from tests.paper_trade_portfolio_fixture import valid_portfolio_payload
 
 TRADE_DATE = date(2026, 11, 13)

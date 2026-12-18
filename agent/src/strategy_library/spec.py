@@ -39,12 +39,11 @@ ALLOWED_STRATEGY_TOOLS: frozenset[str] = frozenset(
         "web_search",
         "read_url",
         "backtest",
-        "paper_trade_step",
+        "paper_trade",
         "quantlib_call",
         "factor_analysis",
         "alpha_zoo",
-        "list_strategies",
-        "get_strategy_evidence",
+        "project",
     }
 )
 

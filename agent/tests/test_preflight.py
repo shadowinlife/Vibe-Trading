@@ -163,7 +163,7 @@ def _configure_provider_preflight(
     monkeypatch, *, provider: str, model: str, base_url: str, base_env: str | None = None
 ) -> None:
     """Install a keyless provider environment for preflight tests."""
-    from src.providers import settings, llm as llm_module
+    from src.providers import settings, diagnostics as diagnostics_module
 
     monkeypatch.setenv("LANGCHAIN_PROVIDER", provider)
     monkeypatch.setenv("LANGCHAIN_MODEL_NAME", model)
@@ -176,9 +176,9 @@ def _configure_provider_preflight(
     monkeypatch.setattr(settings, "_ensure_dotenv", lambda: None)
     monkeypatch.setattr(settings, "_sync_provider_env", lambda: None)
     monkeypatch.setattr(
-        llm_module,
+        diagnostics_module,
         "provider_diagnostics",
-        lambda: {
+        lambda *a, **k: {
             "base_url": base_url,
             "timeout_seconds": 120,
             "max_retries": 2,
@@ -254,3 +254,25 @@ def test_ollama_preflight_requires_no_key(monkeypatch) -> None:
     result = preflight._check_llm_provider()
 
     assert result.status == "ready"
+
+
+def test_preflight_contacts_no_data_source(monkeypatch) -> None:
+    """Only the LLM provider is contacted at startup (#2178)."""
+    import src.data_gateway.reads as reads
+    import src.data_gateway.skill_sources as skill_sources
+
+    def refuse(*_args, **_kwargs):
+        raise AssertionError("preflight contacted a data source")
+
+    monkeypatch.setattr(reads, "public_http_get", refuse)
+    monkeypatch.setattr(skill_sources, "yahoo_ticker", refuse)
+    monkeypatch.setattr(
+        preflight,
+        "_check_llm_provider",
+        lambda: preflight.CheckResult(name="LLM", status="ready", message="", impact=""),
+    )
+
+    names = [result.name for result in preflight.run_preflight()]
+
+    assert "OKX API" not in names and "yfinance" not in names
+    assert names[0] == "LLM"

@@ -27,6 +27,7 @@ from typing import Any, Mapping, Sequence
 import numpy as np
 import pandas as pd
 
+from backtest.loaders.base import bar_label
 from backtest.metrics import effective_bars_per_year
 from backtest.risk_xray_drawdowns import describe_drawdown_episodes
 from backtest.validation import _json_safe
@@ -103,6 +104,7 @@ def compute_risk_xray(
     periods_per_year: int | None = PERIODS_PER_YEAR,
     var_levels: Sequence[float] = VAR_LEVELS,
     min_history: int = MIN_HISTORY_DAYS,
+    observed: pd.DataFrame | None = None,
 ) -> dict[str, Any]:
     """Compute the risk x-ray for a weighted basket.
 
@@ -116,6 +118,13 @@ def compute_risk_xray(
             ``calc_metrics``) — the runner's cross-market convention.
         var_levels: Tail levels for historical VaR / expected shortfall.
         min_history: Minimum valid bars a symbol must have to be included.
+        observed: Optional panel shaped like ``closes``, True where a symbol
+            reported a bar (even one with an unusable close). When given, dates
+            on which a kept symbol has no bar are dropped before returns are
+            taken, so a basket across calendars is measured between the dates
+            all its symbols share; a reported bar with a NaN close still breaks
+            its returns. ``None`` treats every NaN as a gap (the engine path,
+            whose closes are already aligned).
 
     Returns:
         A strict-JSON-safe dict (``json.dumps(..., allow_nan=False)`` must
@@ -169,6 +178,13 @@ def compute_risk_xray(
                 "weights renormalized over symbols that survived the history filter"
             )
 
+    if observed is not None:
+        # A date a symbol never traded is a calendar difference, not a gap:
+        # drop it so a weekend or one-market holiday does not erase the next
+        # return for the whole basket (#2514).
+        shared = observed.reindex(index=frame.index, columns=kept).eq(True)
+        frame = frame.loc[shared.all(axis=1)]
+
     aligned = frame[kept].dropna(axis=0, how="any")
     if len(aligned) < 2:
         raise ValueError(
@@ -195,8 +211,8 @@ def compute_risk_xray(
             "weights": {sym: round(float(weights[sym]), 8) for sym in kept},
             "aligned_days": int(len(aligned)),
             "return_observations": int(len(returns)),
-            "first_date": str(aligned.index[0]),
-            "last_date": str(aligned.index[-1]),
+            "first_date": bar_label(aligned.index[0]),
+            "last_date": bar_label(aligned.index[-1]),
         },
         "concentration": _concentration(w),
         "exposure": _exposure(w),
@@ -352,8 +368,8 @@ def _drawdown(
         start_idx = pre_trough.idxmax()
     return {
         "max_drawdown": _finite(float(dd.loc[trough_idx])),
-        "max_drawdown_start": str(start_idx),
-        "max_drawdown_trough": str(trough_idx),
+        "max_drawdown_start": bar_label(start_idx),
+        "max_drawdown_trough": bar_label(trough_idx),
         "episodes": describe_drawdown_episodes(
             equity, initial_label=initial_label, complete=complete
         ),
