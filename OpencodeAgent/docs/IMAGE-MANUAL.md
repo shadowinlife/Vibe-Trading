@@ -774,19 +774,19 @@ VT_SOURCE=vendor/Vibe-Trading ./build.sh --app --tag v3.2.0-mymain
 
 构建默认无 hardcode 兜底 registry；下表是已交付产物的实际地址，命令示例中的 tag 按当前交付替换。
 
-当前交付（2026-12-01）：
+当前交付（2026-12-18）：
 
 | 项 | 值 |
 |------|------|
-| Tag | `v3.22.0-upstream-align-20261201`（linux/amd64） |
-| 源码 | `mymain` `225ece3b7`（上游 `3198a8a8b` 对齐 merge `47fcf6f64` + env-gate `0391637c7` + pt-v1.4 surface 适配 `225ece3b7`）+ feat 升级（opencode 1.19.6 / OMO 5.1.88 + native omo.jsonc） |
-| 主仓 | `registry.cn-huhehaote.aliyuncs.com/gm_1/opencode:v3.22.0-upstream-align-20261201` |
-| 副本 | `registry.cn-hangzhou.aliyuncs.com/jiefengnewsv2/opencode:v3.22.0-upstream-align-20261201` |
-| Digest | 双仓同 digest `sha256:2fdbf35fe149000b28ec1a6c461f0c994a04bbe53d5d967f4a9781fed517d116`（image ID `sha256:7afbf9a25a62…`） |
-| 运行时 | opencode **1.19.6**（1.19.* 最新）+ OMO **5.1.88**（npm latest）；1.19.6 无 Code Mode（v2 专属），code/build agent 模型配置可用性已核实 |
-| 预烘 / 预加载 | `@opencode-ai/plugin` 三目录（`~/.config/opencode`、`~/.opencode`、`/workspace/.opencode`）、`oh-my-openagent@5.1.88` 双 scope 缓存、native `omo.jsonc`（24 条目，迁移 no-clobber 保留）、SKILLS 18 条目（17 skills + `_lib`，`~/.config/opencode/skills/`）、`AGENTS.md` 420 行、`models.json` 在位；`OPENCODE_DISABLE_MODELS_FETCH=1` |
-| 启动就绪 | `check_startup_readiness.sh`（`OFFLINE=1`、预算 300s）PASS：listening 6.0s、`/config` 200 24.8s、MCP 28.0s、entry listening 30.3s、entry `/health` 200 32.2s |
-| OMO | 24/24 条目为 `alibaba-cn/deepseek-v4.1-flash-1017`（14 agents + 10 categories）；oracle/sisyphus variant=max、librarian variant=high；native omo.jsonc 修复 5.1.88 迁移丢配置（legacy 导入写空 omo.jsonc） |
+| Tag | `v3.25.0-upstream-align-20261218`（linux/amd64） |
+| 源码 | `mymain` `da4f72e9c`（上游 `9aeed407c` → `9755ac94c` 对齐 merge `55020e350`，+279 commit / 270 非 merge；Paper 日频账本重构 + Research Desk + 调度收拢；F15 重新接缝到 `src/paper/matching/`，memory 旧栈/strategy_store/strategy_discovery 恢复共存） |
+| 主仓 | `registry.cn-huhehaote.aliyuncs.com/gm_1/opencode:v3.25.0-upstream-align-20261218` |
+| 副本 | `registry.cn-hangzhou.aliyuncs.com/jiefengnewsv2/opencode:v3.25.0-upstream-align-20261218` |
+| Digest | 双仓同 digest `sha256:413438c0356998eaaf5a0c4b1fac8fcbdba014866c5d725d82ad31d97778508f`（image ID / config digest `sha256:1f667d763ca9…`，远端 manifest 双仓复核一致） |
+| 运行时 | opencode **1.19.6** + OMO **5.1.88**（沿用 v3.24.x base，未升级）；VT MCP 面 **88/93**（上游 paper 收拢 paper_account/paper_trade，F15 portfolio 骑 paper_trade(action) 不新增工具） |
+| 预烘 / 预加载 | `@opencode-ai/plugin` 三目录、`oh-my-openagent@5.1.88` 双 scope 缓存、native `omo.jsonc`、SKILLS 18 条目、`models.json` 在位；`OPENCODE_DISABLE_MODELS_FETCH=1`；构建期 VT MCP import OK + compileall + ECharts vendor 双副本门 PASS（sha256 `659dafd219f4…`，1121884 bytes） |
+| 启动就绪 | `check_startup_readiness.sh`（`OFFLINE=1`、预算 300s、`REQUIRE_IMAGE=1`）PASS：listening 6.5s、`/config` 200 24.8s、MCP 28.1s、entry listening 6.7s、entry `/health` 200 29.3s；vendor 断言 PASS（无 VENDOR REPAIR FIRED）。与 v3.24.1 同口径无启动回归 |
+| 验证 | 全量 30344 passed / 97 failed / 345 skipped（97 全数归因零未归因新增回归）；聚焦 memory 409/3+95、CH 171/11、portfolio 512/8、pin 122、前端 84；债务 D8（上游正确性门 vs 本地夹具）+ D6 增量（F15 oneOf catalog 尺寸）登记 |
 
 ### 12.2 推送镜像
 
